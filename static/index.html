@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgentCosplayer · 沧澜江湖</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Noto+Serif+SC:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/marked.min.js"></script>
+<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+<script defer src="/static/alpine.min.js"></script>
+<script src="/static/app.js"></script>
+</head>
+<body>
+<div id="app" x-data="agentGalApp" x-cloak @keydown.escape.window="closeAll()">
+
+  <!-- 顶栏 -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-title">沧澜江湖</span>
+      <span class="brand-sub" x-show="scene.time" x-text="scene.time"></span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn ghost" @click="toggleSearch()" title="搜索历史">搜索</button>
+      <button class="btn ghost" @click="toggleHistory()" title="历史">历史</button>
+      <button class="btn ghost" @click="toggleCharacters()" title="角色名册">角色</button>
+      <button class="btn ghost" @click="toggleMemoryGraph()" title="记忆图谱">图谱</button>
+      <button class="btn ghost" @click="toggleWorldline()" title="世界线">世界线</button>
+      <button class="btn primary" :disabled="saving" @click="save()" title="存档">存档</button>
+    </div>
+  </header>
+
+  <!-- 故事选择弹窗 -->
+  <div class="modal" x-show="showStoryModal" @click.self="showStoryModal=false">
+    <div class="modal-card">
+      <h2>选择故事</h2>
+      <p class="muted">踏入沧澜，书写属于你的江湖。</p>
+      <template x-for="s in stories" :key="s.id">
+        <button class="story-card" @click="startStory(s.id)">
+          <div class="story-title" x-text="s.title"></div>
+          <div class="story-tag" x-text="s.tagline"></div>
+          <div class="story-summary" x-text="s.summary"></div>
+        </button>
+      </template>
+    </div>
+  </div>
+
+  <!-- 聊天区 -->
+  <main class="chat">
+    <div class="scene-bar" x-show="scene.scene">
+      <span class="scene-loc" x-text="scene.scene"></span>
+      <span class="scene-focus" x-show="scene.focus" x-text="scene.focus"></span>
+    </div>
+
+    <div id="messages" class="messages" @scroll.passive="onScroll()">
+      <template x-for="m in messages" :key="m.key">
+        <div class="msg" :class="m.role">
+          <div class="msg-head">
+            <span class="msg-author" x-text="m.author"></span>
+            <span class="msg-turn" x-show="m.turn" x-text="'#turn ' + m.turn"></span>
+          </div>
+          <div class="msg-body markdown" x-html="renderMarkdown(m.content)"></div>
+        </div>
+      </template>
+      <div class="typing" x-show="busy" x-text="typingText"></div>
+    </div>
+
+    <!-- 选项 -->
+    <div class="choices" x-show="choices.length">
+      <button class="choice" x-for="c in choices" :key="c" @click="send(c)" x-text="c"></button>
+    </div>
+
+    <!-- 输入区 -->
+    <div class="composer">
+      <label class="observe" x-show="characters.length">
+        <input type="checkbox" x-model="observeMode"> 旁观
+      </label>
+      <textarea
+        id="composer"
+        x-model="draft"
+        :placeholder="observeMode ? '输入想旁观的角色名…' : '说点什么，或用括号描述动作…'"
+        @keydown.enter.prevent="submit()"
+        @keydown.enter.shift.prevent="draft += '\n'"
+      ></textarea>
+      <button class="btn send" @click="submit()" :disabled="busy">发送</button>
+    </div>
+  </main>
+
+  <!-- 角色名册抽屉 -->
+  <div class="drawer" x-show="panel==='characters'" @click.self="panel=''">
+    <div class="drawer-panel">
+      <h3>角色名册</h3>
+      <div class="char-card" x-for="c in characters" :key="c.name">
+        <div class="char-name" x-text="c.display_name"></div>
+        <div class="char-id" x-text="c.identity"></div>
+        <div class="char-loc" x-text="c.location || '位置未知'"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 世界线抽屉 -->
+  <div class="drawer" x-show="panel==='worldline'" @click.self="panel=''">
+    <div class="drawer-panel wide">
+      <h3>世界线</h3>
+      <template x-for="w in worldline" :key="w.story_id">
+        <div class="world-group">
+          <div class="world-title" x-text="w.story_id"></div>
+          <div class="world-nodes">
+            <template x-for="node in flattenNodes(w)" :key="node.filename">
+              <div class="world-node" :style="{marginLeft: node.depth*16+'px'}">
+                <span x-text="node.title || node.display_time"></span>
+                <button class="mini" @click="loadSave(node.filename)">读</button>
+                <button class="mini danger" @click="deleteSave(node.filename)">删</button>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+      <p class="muted" x-show="!worldline.length">暂无存档。</p>
+    </div>
+  </div>
+
+  <!-- 历史搜索抽屉 -->
+  <div class="drawer" x-show="panel==='search'" @click.self="panel=''">
+    <div class="drawer-panel">
+      <h3>历史搜索</h3>
+      <input class="input" x-model="searchQ" placeholder="搜索消息内容…" @keydown.enter="doSearch()">
+      <button class="btn primary" @click="doSearch()">搜索</button>
+      <div class="search-result" x-for="r in searchResults" :key="r.key" @click="jumpTo(r.turn)">
+        <span class="sr-author" x-text="r.author"></span>
+        <span class="sr-text" x-text="r.content"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史日期跳转抽屉 -->
+  <div class="drawer" x-show="panel==='history'" @click.self="panel=''">
+    <div class="drawer-panel">
+      <h3>按日期跳转</h3>
+      <button class="date-anchor" x-for="a in dateAnchors" :key="a.first_turn" @click="jumpTo(a.first_turn)">
+        <span x-text="a.date"></span>
+        <span class="muted" x-text="'turn ' + a.first_turn + ' ~ ' + a.last_turn"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 记忆图谱浮层 -->
+  <div class="graph-overlay" x-show="panel==='graph'">
+    <div class="graph-head">
+      <select x-model="graphAgent" @change="loadGraph()">
+        <option x-for="a in graphAgents" :value="a.name" x-text="a.display_name"></option>
+      </select>
+      <button class="btn ghost" @click="panel=''">关闭</button>
+    </div>
+    <div id="graph-container"></div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" x-show="toast" x-text="toast"></div>
+</div>
+</body>
+</html>
