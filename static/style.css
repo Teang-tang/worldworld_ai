@@ -119,6 +119,8 @@ body {
 
 /* Toast */
 .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: var(--bg-2); border: 1px solid var(--gold-2); color: var(--text); border-radius: 8px; padding: 10px 18px; font-size: 13px; z-index: 60; }
+.toast.error { border-color: var(--red); }
+.toast.success { border-color: var(--gold); }
 
 @media (max-width: 640px) {
   .topbar-actions .btn { padding: 7px 10px; font-size: 12px; }

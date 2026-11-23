@@ -8,11 +8,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Noto+Serif+SC:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/memory_graph.css">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/marked.min.js"></script>
 <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
 <script defer src="/static/alpine.min.js"></script>
-<script src="/static/app.js"></script>
 </head>
 <body>
 <div id="app" x-data="agentGalApp" x-cloak @keydown.escape.window="closeAll()">
@@ -25,21 +25,21 @@
     </div>
     <div class="topbar-actions">
       <button class="btn ghost" @click="toggleSearch()" title="搜索历史">搜索</button>
-      <button class="btn ghost" @click="toggleHistory()" title="历史">历史</button>
+      <button class="btn ghost" @click="toggleDateMenu()" title="历史">历史</button>
       <button class="btn ghost" @click="toggleCharacters()" title="角色名册">角色</button>
-      <button class="btn ghost" @click="toggleMemoryGraph()" title="记忆图谱">图谱</button>
-      <button class="btn ghost" @click="toggleWorldline()" title="世界线">世界线</button>
-      <button class="btn primary" :disabled="saving" @click="save()" title="存档">存档</button>
+      <button class="btn ghost" @click="openMemoryGraph()" title="记忆图谱">图谱</button>
+      <button class="btn ghost" @click="openWorldline()" title="世界线">世界线</button>
+      <button class="btn primary" :disabled="isSaving" @click="saveGame()" title="存档">存档</button>
     </div>
   </header>
 
   <!-- 故事选择弹窗 -->
-  <div class="modal" x-show="showStoryModal" @click.self="showStoryModal=false">
+  <div class="modal" x-show="storyModalOpen" @click.self="storyModalOpen=false">
     <div class="modal-card">
       <h2>选择故事</h2>
       <p class="muted">踏入沧澜，书写属于你的江湖。</p>
       <template x-for="s in stories" :key="s.id">
-        <button class="story-card" @click="startStory(s.id)">
+        <button class="story-card" @click="startNewGame(s.id)">
           <div class="story-title" x-text="s.title"></div>
           <div class="story-tag" x-text="s.tagline"></div>
           <div class="story-summary" x-text="s.summary"></div>
@@ -65,12 +65,12 @@
           <div class="msg-body markdown" x-html="renderMarkdown(m.content)"></div>
         </div>
       </template>
-      <div class="typing" x-show="busy" x-text="typingText"></div>
+      <div class="typing" x-show="busy">…</div>
     </div>
 
     <!-- 选项 -->
     <div class="choices" x-show="choices.length">
-      <button class="choice" x-for="c in choices" :key="c" @click="send(c)" x-text="c"></button>
+      <button class="choice" x-for="c in choices" :key="c" @click="sendMessage(c)" x-text="c"></button>
     </div>
 
     <!-- 输入区 -->
@@ -90,7 +90,7 @@
   </main>
 
   <!-- 角色名册抽屉 -->
-  <div class="drawer" x-show="panel==='characters'" @click.self="panel=''">
+  <div class="drawer" x-show="drawerOpen" @click.self="closeDrawer()">
     <div class="drawer-panel">
       <h3>角色名册</h3>
       <div class="char-card" x-for="c in characters" :key="c.name">
@@ -102,10 +102,10 @@
   </div>
 
   <!-- 世界线抽屉 -->
-  <div class="drawer" x-show="panel==='worldline'" @click.self="panel=''">
+  <div class="drawer" x-show="worldlineOpen" @click.self="worldlineOpen=false">
     <div class="drawer-panel wide">
       <h3>世界线</h3>
-      <template x-for="w in worldline" :key="w.story_id">
+      <template x-for="w in worlds" :key="w.story_id">
         <div class="world-group">
           <div class="world-title" x-text="w.story_id"></div>
           <div class="world-nodes">
@@ -119,15 +119,15 @@
           </div>
         </div>
       </template>
-      <p class="muted" x-show="!worldline.length">暂无存档。</p>
+      <p class="muted" x-show="!worlds.length">暂无存档。</p>
     </div>
   </div>
 
   <!-- 历史搜索抽屉 -->
-  <div class="drawer" x-show="panel==='search'" @click.self="panel=''">
+  <div class="drawer" x-show="historySearchOpen" @click.self="historySearchOpen=false">
     <div class="drawer-panel">
       <h3>历史搜索</h3>
-      <input class="input" x-model="searchQ" placeholder="搜索消息内容…" @keydown.enter="doSearch()">
+      <input class="input" x-model="searchQuery" placeholder="搜索消息内容…" @keydown.enter="doSearch()">
       <button class="btn primary" @click="doSearch()">搜索</button>
       <div class="search-result" x-for="r in searchResults" :key="r.key" @click="jumpTo(r.turn)">
         <span class="sr-author" x-text="r.author"></span>
@@ -137,10 +137,10 @@
   </div>
 
   <!-- 历史日期跳转抽屉 -->
-  <div class="drawer" x-show="panel==='history'" @click.self="panel=''">
+  <div class="drawer" x-show="dateMenuOpen" @click.self="dateMenuOpen=false">
     <div class="drawer-panel">
       <h3>按日期跳转</h3>
-      <button class="date-anchor" x-for="a in dateAnchors" :key="a.first_turn" @click="jumpTo(a.first_turn)">
+      <button class="date-anchor" x-for="a in gameDates" :key="a.first_turn" @click="jumpTo(a.first_turn)">
         <span x-text="a.date"></span>
         <span class="muted" x-text="'turn ' + a.first_turn + ' ~ ' + a.last_turn"></span>
       </button>
@@ -148,18 +148,46 @@
   </div>
 
   <!-- 记忆图谱浮层 -->
-  <div class="graph-overlay" x-show="panel==='graph'">
+  <div class="graph-overlay" x-show="graphOpen">
     <div class="graph-head">
-      <select x-model="graphAgent" @change="loadGraph()">
-        <option x-for="a in graphAgents" :value="a.name" x-text="a.display_name"></option>
-      </select>
-      <button class="btn ghost" @click="panel=''">关闭</button>
+      <div class="graph-left">
+        <select x-model="graphAgent" @change="loadMemoryGraph()">
+          <option x-for="a in graphAgents" :value="a.name" x-text="a.display_name"></option>
+        </select>
+      </div>
+      <button class="btn ghost" @click="graphOpen=false">关闭</button>
     </div>
-    <div id="graph-container"></div>
+    <div class="graph-body">
+      <div id="graph-container"></div>
+      <div class="graph-detail" x-show="graphSelected">
+        <h4 x-text="graphSelected.title || '详情'"></h4>
+        <div class="detail-row" x-show="graphSelected.type_label">
+          <span class="detail-label">类型</span>
+          <span class="detail-value" x-text="graphSelected.type_label"></span>
+        </div>
+        <div class="detail-row" x-show="graphSelected.content_preview">
+          <span class="detail-label">内容</span>
+          <span class="detail-value" x-text="graphSelected.content_preview"></span>
+        </div>
+        <div class="detail-row" x-show="graphSelected.raw_dialogue_preview">
+          <span class="detail-label">原始对话</span>
+          <span class="detail-value raw" x-text="graphSelected.raw_dialogue_preview"></span>
+        </div>
+        <template x-for="(h, i) in (graphSelected.history || [])" :key="i">
+          <div class="history-entry" x-text="'[' + h.title + '] ' + h.content"></div>
+        </template>
+      </div>
+    </div>
   </div>
 
-  <!-- Toast -->
-  <div class="toast" x-show="toast" x-text="toast"></div>
+  <!-- 提示 -->
+  <div class="toast" x-show="noticeText" x-text="noticeText" :class="noticeTone"></div>
 </div>
+
+<script src="/static/memory_graph.js"></script>
+<script src="/static/worldline.js"></script>
+<script src="/static/search.js"></script>
+<script src="/static/chat.js"></script>
+<script src="/static/app.js"></script>
 </body>
 </html>
