@@ -1,25 +1,41 @@
-"""vector_store 索引文本构造（纯逻辑）测试。"""
+"""测试长期记忆索引用文本的字段组合。"""
 
-from models import EpisodeMemory
-
-from repository.vector_store import _make_embed_text, VectorStore
-
-
-def test_make_embed_text_joins_and_skips_empty():
-    out = _make_embed_text("标题", ["kw1", "kw2"], "正文")
-    assert "标题" in out
-    assert "kw1、kw2" in out
-    assert "正文" in out
-    assert _make_embed_text("", [], "") == ""
+from models import EpisodeMemory, Understanding
+from repository.vector_store import VectorStore
 
 
-def test_episode_embed_text_includes_metadata():
-    ep = EpisodeMemory(
-        date="4月3日", time="辰时", location="码头",
-        participants="我、他", title="码头撞见", keywords=["码头"], content="事件内容",
+def test_embed_text_includes_title_keywords_and_content():
+    episode = EpisodeMemory(
+        title="亲昵称呼约定",
+        date="10月19日",
+        time="放学后",
+        location="旧阅览室",
+        participants="我、玩家",
+        keywords=["小狗", "主人", "亲密称呼"],
+        content="他叫我小狗，我叫他主人，这个称呼让互动变得更亲昵。",
+        memory_owner="shenqingwu",
     )
-    out = VectorStore._embed_text(ep)
-    assert "日期：4月3日" in out
-    assert "地点：码头" in out
-    assert "码头撞见" in out
-    assert "事件内容" in out
+
+    embed_text = VectorStore._embed_text(episode)
+
+    assert "亲昵称呼约定" in embed_text
+    assert "日期：10月19日" in embed_text
+    assert "时间：放学后" in embed_text
+    assert "地点：旧阅览室" in embed_text
+    assert "在场：我、玩家" in embed_text
+    assert "小狗、主人、亲密称呼" in embed_text
+    assert "他叫我小狗" in embed_text
+
+
+def test_understanding_embed_text_includes_subject_keywords_and_content():
+    understanding = Understanding(
+        subject="对玩家的认知",
+        keywords=["玩家", "保护欲"],
+        content="玩家在压力下会先确认她是否安全。",
+    )
+
+    embed_text = VectorStore._understanding_embed_text(understanding)
+
+    assert "对玩家的认知" in embed_text
+    assert "玩家、保护欲" in embed_text
+    assert "玩家在压力下" in embed_text

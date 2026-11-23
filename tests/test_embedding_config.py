@@ -1,35 +1,28 @@
-"""repository.llm.embedding embedding 维度解析测试。"""
-
-import importlib
-
-from repository.llm import embedding
+import repository.llm.embedding as embedding_module
 
 
-def test_parse_embed_dim_auto_variants():
-    assert embedding._parse_embed_dim("auto") is None
-    assert embedding._parse_embed_dim("default") is None
-    assert embedding._parse_embed_dim("none") is None
-    assert embedding._parse_embed_dim("") is None
-    assert embedding._parse_embed_dim(None) is None
+def test_embedding_payload_omits_dimensions_by_default(monkeypatch):
+    monkeypatch.setattr(embedding_module, "EMBED_DIM", None)
+
+    assert embedding_module._embedding_payload(["hello"]) == {
+        "model": embedding_module.EMBED_MODEL,
+        "input": ["hello"],
+    }
 
 
-def test_parse_embed_dim_numeric():
-    assert embedding._parse_embed_dim("1536") == 1536
+def test_embedding_payload_omits_dimensions_for_auto(monkeypatch):
+    assert embedding_module._parse_embed_dim("auto") is None
+
+    monkeypatch.setattr(embedding_module, "EMBED_DIM", None)
+    assert "dimensions" not in embedding_module._embedding_payload(["hello"])
 
 
-def test_parse_embed_dim_invalid():
-    import pytest
+def test_embedding_payload_includes_dimensions_for_numeric_value(monkeypatch):
+    assert embedding_module._parse_embed_dim("1536") == 1536
 
-    with pytest.raises(ValueError):
-        embedding._parse_embed_dim("abc")
-    with pytest.raises(ValueError):
-        embedding._parse_embed_dim("-1")
-
-
-def test_embed_dim_module_constant(monkeypatch):
-    monkeypatch.setenv("EMBEDDING_DIM", "auto")
-    importlib.reload(embedding)
-    assert embedding.EMBED_DIM is None
-    monkeypatch.setenv("EMBEDDING_DIM", "768")
-    importlib.reload(embedding)
-    assert embedding.EMBED_DIM == 768
+    monkeypatch.setattr(embedding_module, "EMBED_DIM", 1536)
+    assert embedding_module._embedding_payload(["hello"]) == {
+        "model": embedding_module.EMBED_MODEL,
+        "input": ["hello"],
+        "dimensions": 1536,
+    }

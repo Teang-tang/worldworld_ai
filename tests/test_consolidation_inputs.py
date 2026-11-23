@@ -1,45 +1,124 @@
-"""app.consolidation.inputs 整理流程 prompt 组装测试。"""
+"""测试记忆归并输入构造与 raw 对话重标记。"""
+
+import os
+import sys
+from pathlib import Path
+
+# 设置项目根目录
+project_root = Path(__file__).parent.parent
+os.chdir(project_root)
+sys.path.insert(0, str(project_root))
 
 from app.consolidation.inputs import (
     build_episode_closure_payload,
-    build_memory_owner_block,
+    build_episode_memory_generator_payload,
+    build_understanding_patch_payload,
     render_raw_history,
 )
 
 
-def test_render_raw_history_filters_by_visible_to():
-    msgs = [
-        {"role": "narrator", "content": "场景", "turn": 1, "visible_to": ["shenqingwu"]},
-        {"role": "shenqingwu", "content": "回应", "turn": 1, "visible_to": ["shenqingwu"]},
-        {"role": "wenwan", "content": "不该看到", "turn": 1, "visible_to": ["wenwan"]},
+def _sample_messages() -> list[dict]:
+    return [
+        {
+            "role": "narrator",
+            "content": "**时间**：10月6日 星期五 11:42\n**地点**：舒芙蕾店",
+            "visible_to": ["suyingxue", "narrator"],
+            "turn": 3,
+        },
+        {
+            "role": "suyingxue",
+            "content": "（看着他）……那我点了哦。",
+            "visible_to": ["suyingxue", "narrator"],
+            "turn": 3,
+        },
+        {
+            "role": "player",
+            "content": "我猜啊，你吃不完的是我的",
+            "visible_to": ["suyingxue", "narrator"],
+            "turn": 4,
+        },
+        {
+            "role": "wenwan",
+            "content": "先把文件发我。",
+            "visible_to": ["suyingxue", "wenwan", "narrator"],
+            "turn": 5,
+        },
+        {
+            "role": "shenqingwu",
+            "content": "你们继续。",
+            "visible_to": ["shenqingwu", "narrator"],
+            "turn": 5,
+        },
     ]
-    out = render_raw_history(msgs, visible_to="shenqingwu")
-    assert "回应" in out
-    assert "不该看到" not in out
 
 
-def test_render_raw_history_turn_range():
-    msgs = [
-        {"role": "player", "content": "t1", "turn": 1, "visible_to": ["shenqingwu"]},
-        {"role": "player", "content": "t3", "turn": 3, "visible_to": ["shenqingwu"]},
-        {"role": "player", "content": "t5", "turn": 5, "visible_to": ["shenqingwu"]},
+def test_render_raw_history_filters_by_visibility_and_turn():
+    """按 visible_to 过滤 + turn 区间截断，输出带 `[turn=N]` 前缀的对话。"""
+    messages = _sample_messages()
+
+    rendered = render_raw_history(messages, visible_to="suyingxue", turn_ge=3, turn_le=4)
+
+    assert "[turn=3]" in rendered
+    assert "[turn=4]" in rendered
+    assert "[turn=5]" not in rendered  # wenwan/shenqingwu 回合被截掉
+    assert "旁白:" in rendered
+    assert "玩家:" in rendered
+    assert "shenqingwu" not in rendered
+
+
+def test_render_raw_history_without_filters_renders_all():
+    """不带过滤时保留全部消息；无 turn 的消息不加前缀。"""
+    messages = [
+        {"role": "player", "content": "hello", "visible_to": ["suyingxue"]},
+        {"role": "suyingxue", "content": "hi", "visible_to": ["suyingxue"], "turn": 2},
     ]
-    out = render_raw_history(msgs, turn_ge=2, turn_le=4)
-    assert "[turn=3]" in out
-    assert "t1" not in out and "t5" not in out
+    rendered = render_raw_history(messages)
+
+    assert "玩家: hello" in rendered
+    assert "[turn=2]" in rendered
 
 
-def test_build_memory_owner_block_contains_owner(monkeypatch):
+def test_build_episode_closure_payload_structure():
+    """closure payload 只带 recent_history。"""
+    payload = build_episode_closure_payload(
+        history_transcript="[turn=5] 玩家: 再见",
+    )
+
+    assert "<current_turn>" not in payload
+    assert "<candidates>" not in payload
+    assert "[turn=5] 玩家: 再见" in payload
+
+
+def test_build_episode_memory_generator_payload_includes_owner_before_memory(monkeypatch):
+    """EpisodeMemoryGenerator payload 应先注入记忆主体，再附带 memory 与 raw 对话。"""
+
     monkeypatch.setattr(
         "app.consolidation.inputs.read_agent_file",
-        lambda name, fname: "<role>沈清梧</role>" if fname == "soul.md" else "",
+        lambda agent_name, filename: "<role>苏映雪</role>" if filename == "soul.md" else "",
     )
-    out = build_memory_owner_block("shenqingwu")
-    assert "沈清梧" in out
-    assert "我 = 沈清梧" in out
-    assert "他 = 玩家" in out
+
+    payload = build_episode_memory_generator_payload(
+        "suyingxue",
+        "## 10月6日\n- **时间**：10月6日 上午\n- **地点**：公司\n- **在场**：我、他\n- **内容**：测试内容。",
+        raw_dialogue="旁白：**时间**：10月6日 星期五 11:42",
+    )
+
+    assert payload.index("<memory_owner>") < payload.index("<memory_entries>")
+    assert "<raw_dialogue>" in payload
+    assert "当前整理对象：苏映雪（agent_name=suyingxue）" in payload
+    assert "- 我 = 苏映雪" in payload
+    assert "- 他 = 玩家" in payload
+    assert "旁白：**时间**：10月6日 星期五 11:42" in payload
 
 
-def test_build_episode_closure_payload():
-    out = build_episode_closure_payload("[turn=1] 旁白: 场景")
-    assert out == "<recent_history>\n[turn=1] 旁白: 场景\n</recent_history>"
+def test_build_understanding_patch_payload_includes_entries_and_record():
+    payload = build_understanding_patch_payload(
+        "[u1] subject='对玩家的认知'\n  content: 旧理解",
+        '{"id":"e1","content":"新事件"}',
+    )
+
+    assert "<existing_entries>" in payload
+    assert "[u1] subject='对玩家的认知'" in payload
+    assert "<new_record>" in payload
+    assert '"id":"e1"' in payload
+    assert "<profile>" not in payload

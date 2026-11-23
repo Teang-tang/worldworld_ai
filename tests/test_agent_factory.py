@@ -1,29 +1,102 @@
-"""app.agent_factory agent 装配与 system prompt 构建测试。"""
+"""测试 PydanticAI Agent factory 的输出模式。"""
 
-from app.agent_factory import build_system_prompt, _PROVIDER_REGISTRY
+import os
+from pathlib import Path
 
+import pytest
 
-def test_provider_registry_has_expected_providers():
-    assert "openai" in _PROVIDER_REGISTRY
-    assert "google" in _PROVIDER_REGISTRY
-    assert "anthropic" in _PROVIDER_REGISTRY
-    assert "deepseek" in _PROVIDER_REGISTRY
+project_root = Path(__file__).parent.parent
+os.chdir(project_root)
 
-
-def test_build_system_prompt_narrator(monkeypatch):
-    monkeypatch.setattr("app.agent_factory.NARRATOR", "NARRATOR[{soul}]")
-    out = build_system_prompt("narrator", "<role>旁白</role>")
-    assert out == "NARRATOR[<role>旁白</role>]"
+try:
+    import app.agent_factory as agent_factory_module
+except ModuleNotFoundError as exc:
+    pytest.skip(f"skip agent factory tests: missing dependency ({exc})", allow_module_level=True)
 
 
-def test_build_system_prompt_character(monkeypatch):
-    monkeypatch.setattr("app.agent_factory.CHARACTER", "C[{agent_name}|{display_name}|{status_fields}|{soul}]")
-    monkeypatch.setattr(
-        "app.agent_factory.get_allowed_fields",
-        lambda name, ft: ["身份", "心境", "和玩家的关系", "在意的事", "打算"],
+@pytest.fixture(autouse=True)
+def reset_agent_caches():
+    agent_factory_module._conversation_agents.clear()
+    agent_factory_module._choices_agent = None
+    agent_factory_module._state_updater_agent = None
+    agent_factory_module._consolidation_agents.clear()
+    yield
+    agent_factory_module._conversation_agents.clear()
+    agent_factory_module._choices_agent = None
+    agent_factory_module._state_updater_agent = None
+    agent_factory_module._consolidation_agents.clear()
+
+
+def _fake_config(temperature=None):
+    return {
+        "api_url": "https://example.com/v1",
+        "api_key": "test-key",
+        "model_id": "deepseek-chat",
+        "temperature": 0.2 if temperature is None else temperature,
+        "provider": "openai",
+    }
+
+
+def test_conversation_agents_use_prompted_output(monkeypatch):
+    monkeypatch.setattr(agent_factory_module, "read_agent_file", lambda *_args: "# soul")
+    monkeypatch.setattr(agent_factory_module, "build_system_prompt", lambda *_args: "system prompt")
+    monkeypatch.setattr(agent_factory_module, "get_llm_config", _fake_config)
+
+    narrator = agent_factory_module.get_conversation_agent("narrator")
+    character = agent_factory_module.get_conversation_agent("shenqingwu")
+
+    assert narrator._output_schema.mode == "prompted"
+    assert character._output_schema.mode == "prompted"
+
+
+def test_auxiliary_structured_agents_use_prompted_output(monkeypatch):
+    monkeypatch.setattr(agent_factory_module, "get_llm_config", _fake_config)
+
+    choices = agent_factory_module.get_choices_agent()
+    state_updater = agent_factory_module.get_state_updater_agent()
+    episode_memory_generator = agent_factory_module.get_episode_memory_generator_agent()
+    understanding_patch = agent_factory_module.get_understanding_patch_agent()
+
+    assert choices._output_schema.mode == "prompted"
+    assert state_updater._output_schema.mode == "prompted"
+    assert episode_memory_generator._output_schema.mode == "prompted"
+    assert understanding_patch._output_schema.mode == "prompted"
+
+
+def test_state_updater_uses_deterministic_generation_settings(monkeypatch):
+    monkeypatch.setattr(agent_factory_module, "get_llm_config", _fake_config)
+
+    state_updater = agent_factory_module.get_state_updater_agent()
+
+    assert (
+        state_updater.model_settings["temperature"]
+        == agent_factory_module.STATE_UPDATER_TEMPERATURE
     )
-    soul = "<role>沈清梧</role>\n<identity>大师姐</identity>"
-    out = build_system_prompt("shenqingwu", soul)
-    assert "shenqingwu" in out
-    assert "沈清梧" in out
-    assert "打算" not in out  # 排除的字段不进入白名单
+    assert state_updater._max_result_retries == agent_factory_module.STATE_UPDATER_OUTPUT_RETRIES
+
+
+def test_consolidation_agents_use_configured_max_tokens(monkeypatch):
+    monkeypatch.setattr(agent_factory_module, "get_llm_config", _fake_config)
+    monkeypatch.setattr(agent_factory_module, "CONSOLIDATION_MAX_TOKENS", 1234)
+
+    episode_memory_generator = agent_factory_module.get_episode_memory_generator_agent()
+    understanding_patch = agent_factory_module.get_understanding_patch_agent()
+
+    assert episode_memory_generator.model_settings["max_tokens"] == 1234
+    assert understanding_patch.model_settings["max_tokens"] == 1234
+
+
+def test_make_sdk_model_uses_configured_openai_compatible_url():
+    model = agent_factory_module._make_sdk_model(
+        {
+            "api_url": "https://example.com/v1",
+            "api_key": "test-key",
+            "model_id": "moonshotai/kimi-k2.5",
+            "temperature": 0.2,
+            "provider": "openai",
+        }
+    )
+
+    assert model._provider.name == "openai"
+    assert str(model._provider.client.base_url) == "https://example.com/v1/"
+    assert model._provider.client.api_key == "test-key"

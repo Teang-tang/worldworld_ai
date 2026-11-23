@@ -1,6 +1,6 @@
 """分层依赖方向的机械守卫：依赖只能向内/向下指。
 
-四层：server → app → repository → models（无 shared 内核）。
+四层：server → app → repository → models（无 shared 内核——原 shared/ 已拆散到各层）。
 
 这条规则以前靠纪律维持，现在靠这个测试 + AST 静态扫描强制成立。
 新增一个反向 import 会让对应用例直接失败。

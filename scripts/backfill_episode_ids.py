@@ -1,4 +1,4 @@
-"""一次性脚本：给 memory.jsonl 中没有 id 的条目补齐稳定 UUID。"""
+"""One-time script: assign stable UUIDs to existing memory.jsonl entries that have no id."""
 
 import sys
 import uuid
@@ -6,12 +6,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from pydantic import ValidationError
+
+from models import EpisodeMemory
+from repository.memory_store import memory_jsonl_path
 from repository.config import get_agent_names
-from repository.memory_store import (
-    memory_jsonl_path,
-    parse_jsonl_line,
-    serialize_episode,
-)
 
 
 def backfill(agent_name: str) -> int:
@@ -19,23 +18,28 @@ def backfill(agent_name: str) -> int:
     if not path.exists():
         return 0
     lines = path.read_text(encoding="utf-8").splitlines()
-    changed = 0
-    out: list[str] = []
+    updated: list[str] = []
+    count = 0
     for line in lines:
-        record = parse_jsonl_line(line)
-        if record is not None and not record.id:
-            record = record.model_copy(update={"id": uuid.uuid4().hex})
-            changed += 1
-        out.append(serialize_episode(record) if record is not None else line)
-    if changed:
-        path.write_text("\n".join(out) + "\n", encoding="utf-8")
-    return changed
+        stripped = line.strip()
+        if not stripped:
+            updated.append(line)
+            continue
+        try:
+            ep = EpisodeMemory.model_validate_json(stripped)
+        except ValidationError:
+            updated.append(line)
+            continue
+        if not ep.id:
+            ep = ep.model_copy(update={"id": uuid.uuid4().hex})
+            count += 1
+        updated.append(ep.model_dump_json())
+    if count > 0:
+        path.write_text("\n".join(updated) + "\n", encoding="utf-8")
+    return count
 
 
 if __name__ == "__main__":
-    total = 0
     for name in get_agent_names(include_narrator=False):
         n = backfill(name)
-        total += n
-        print(f"{name}: 补齐 {n} 条")
-    print(f"共补齐 {total} 条 id")
+        print(f"{name}: {n} records backfilled")

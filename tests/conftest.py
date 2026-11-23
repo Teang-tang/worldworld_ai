@@ -1,15 +1,18 @@
-"""pytest 共享夹具。"""
+"""Shared test helpers available to all tests in this directory."""
 
-import sys
-from pathlib import Path
-
-import pytest
-
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+from app.llm_schema import LLMNarratorOutput
 
 
-@pytest.fixture
-def project_root() -> Path:
-    return ROOT
+def _narrator_output(**overrides) -> LLMNarratorOutput:
+    data = {
+        "targets": ["shenqingwu"],
+        "date": "4月3日 星期三",
+        "time": "16:10",
+        "location": "走廊",
+        "present_characters": {"北原悠": "门口", "沈清梧": "窗边"},
+        "scene_description": "走廊里传来广播声。",
+        "character_locations": {"北原悠": "走廊", "沈清梧": "走廊"},
+        "new_characters": [],
+    }
+    data.update(overrides)
+    return LLMNarratorOutput(**data)
