@@ -1,2 +1,0 @@
-{"role": "player", "content": "昨天的消息", "visible_to": ["narrator"]}
-{"role": "narrator", "content": "昨天的回复", "visible_to": ["narrator"]}

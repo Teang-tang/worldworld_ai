@@ -20,3 +20,8 @@ data/runtime/
 skills-lock.json
 .vscode/
 .DS_Store
+
+# pytest 测试产物与 jieba 缓存
+.pytest_cache/
+pytest-of-*/
+jieba.cache

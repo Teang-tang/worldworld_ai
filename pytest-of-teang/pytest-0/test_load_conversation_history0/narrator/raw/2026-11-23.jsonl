@@ -1,2 +1,0 @@
-{"role": "player", "content": "你好", "visible_to": ["narrator"]}
-{"role": "narrator", "content": "你好，欢迎", "visible_to": ["narrator"]}
