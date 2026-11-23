@@ -1,0 +1,10 @@
+{"role": "player", "content": "t1-玩家", "turn": 1, "visible_to": ["narrator"]}
+{"role": "narrator", "content": "t1-旁白", "turn": 1, "visible_to": ["narrator"]}
+{"role": "player", "content": "t2-玩家", "turn": 2, "visible_to": ["narrator"]}
+{"role": "narrator", "content": "t2-旁白", "turn": 2, "visible_to": ["narrator"]}
+{"role": "player", "content": "t3-玩家", "turn": 3, "visible_to": ["narrator"]}
+{"role": "narrator", "content": "t3-旁白", "turn": 3, "visible_to": ["narrator"]}
+{"role": "player", "content": "t4-玩家", "turn": 4, "visible_to": ["narrator"]}
+{"role": "narrator", "content": "t4-旁白", "turn": 4, "visible_to": ["narrator"]}
+{"role": "player", "content": "t5-玩家", "turn": 5, "visible_to": ["narrator"]}
+{"role": "narrator", "content": "t5-旁白", "turn": 5, "visible_to": ["narrator"]}
