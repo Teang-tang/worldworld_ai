@@ -64,7 +64,7 @@ def reset_entities() -> None:
     character_repo.invalidate()
 
 
-app = FastAPI(title="AgentCosplayer")
+app = FastAPI(title="WorldWorld AI")
 
 STATIC_DIR = Path(__file__).parent / "static"
 _LAST_CHOICES_FILE = CHARACTERS_DIR / "last_choices.json"

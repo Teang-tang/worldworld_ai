@@ -1,5 +1,5 @@
 [project]
-name = "AgentCosplayer"
+name = "worldworld_ai"
 version = "0.1.0"
 description = "A multi-agent wuxia roleplay narrative game with long-term memory and dynamic character generation"
 requires-python = ">=3.11"

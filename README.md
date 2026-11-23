@@ -1,11 +1,11 @@
-# AgentCosplayer
+# WorldWorld AI
 
 <p align="center">
-  <img src="assets/agentcosplayer-logo.png" alt="AgentCosplayer logo" width="520">
+  <img src="assets/worldworld_ai-logo.png" alt="WorldWorld AI logo" width="520">
 </p>
 
-AgentCosplayer 是一个古风武侠主题的开放世界多 Agent 角色扮演 / 叙事游戏系统。
-AgentCosplayer is a wuxia-themed open-world multi-agent roleplay / narrative game system.
+WorldWorld AI 是一个古风武侠主题的开放世界多 Agent 角色扮演 / 叙事游戏系统。
+WorldWorld AI is a wuxia-themed open-world multi-agent roleplay / narrative game system.
 
 玩家和角色共同生活在「沧澜」这片会持续变化的江湖里。你可以自由行动、主动寻人、离开当前场景、跳过时间、改变关系走向；角色会根据自己的性格、目标和已经经历过的事情作出回应。
 Players and characters inhabit the same living jianghu (martial-arts world) called Canglan, which changes over time. You act freely — seek people out, leave scenes, skip time, and shift relationships. Characters respond based on their own personalities, goals, and everything that has happened to them so far.
