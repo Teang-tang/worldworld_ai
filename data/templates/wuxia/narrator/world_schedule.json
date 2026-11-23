@@ -1,0 +1,355 @@
+{
+  "title": "沧澜篇",
+  "events": [
+    {
+      "id": "arrival",
+      "month": "4月",
+      "time": "第1周",
+      "phase": "本番",
+      "name": "初入江湖",
+      "status": "triggered",
+      "summary": "江湖开局",
+      "event": "玩家初到临江城，武林大会告示贴出，各方势力开始打量彼此"
+    },
+    {
+      "id": "jianghu_rumor",
+      "month": "4月",
+      "time": "第2周",
+      "phase": "准备期",
+      "name": "江湖传闻四起",
+      "status": "pending",
+      "summary": "传闻发酵",
+      "event": "渡口与酒楼间关于忘川宫的传闻渐渐传开"
+    },
+    {
+      "id": "sect_test",
+      "month": "4月",
+      "time": "第3周",
+      "phase": "本番",
+      "name": "云隐剑派门内比试",
+      "status": "pending",
+      "summary": "门派比试",
+      "event": "云隐剑派举行门内比试，同辈弟子争锋"
+    },
+    {
+      "id": "settle_daily",
+      "month": "4月",
+      "time": "第4周",
+      "phase": "日常期",
+      "name": "江湖日常",
+      "status": "pending",
+      "summary": "日常节奏建立",
+      "event": "临江城的江湖关系初步形成"
+    },
+    {
+      "id": "wulin_signup",
+      "month": "5月",
+      "time": "第1周",
+      "phase": "准备期",
+      "name": "武林大会报名",
+      "status": "pending",
+      "summary": "武林大会报名",
+      "event": "各方门派讨论参赛人选，报名开始"
+    },
+    {
+      "id": "wulin_practice",
+      "month": "5月",
+      "time": "第2周",
+      "phase": "准备期",
+      "name": "赛前苦练",
+      "status": "pending",
+      "summary": "武林大会准备",
+      "event": "校场与山道上练武的人渐多，各家暗较劲"
+    },
+    {
+      "id": "wulin_main",
+      "month": "5月",
+      "time": "第3周",
+      "phase": "本番",
+      "name": "武林大会本番",
+      "status": "pending",
+      "summary": "武林大会",
+      "event": "各派比武，剑术高强的人变得耀眼"
+    },
+    {
+      "id": "wulin_aftermath",
+      "month": "5月",
+      "time": "第4周",
+      "phase": "余波",
+      "name": "大会余波",
+      "status": "pending",
+      "summary": "武林大会余波",
+      "event": "比武结果影响门派声名，关系重新洗牌"
+    },
+    {
+      "id": "post_wulin_daily",
+      "month": "6月",
+      "time": "第1-2周",
+      "phase": "日常期",
+      "name": "平静日常",
+      "status": "pending",
+      "summary": "平静的日常",
+      "event": "关系在大会后自然发展"
+    },
+    {
+      "id": "lantern_theme",
+      "month": "6月",
+      "time": "第3-4周",
+      "phase": "准备期",
+      "name": "灯会酝酿",
+      "status": "pending",
+      "summary": "灯会酝酿",
+      "event": "临江城开始筹备灯会"
+    },
+    {
+      "id": "lantern_festival",
+      "month": "7月",
+      "time": "第1周",
+      "phase": "本番",
+      "name": "灯会",
+      "status": "pending",
+      "summary": "灯会",
+      "event": "全城点灯，暧昧与误会最容易发生的时期"
+    },
+    {
+      "id": "lantern_aftermath",
+      "month": "7月",
+      "time": "第2周",
+      "phase": "余波",
+      "name": "灯会余韵",
+      "status": "pending",
+      "summary": "灯会余波",
+      "event": "关系变化浮出水面，新的人际格局形成"
+    },
+    {
+      "id": "midsummer_heat",
+      "month": "7月",
+      "time": "第3-4周",
+      "phase": "日常期",
+      "name": "盛夏",
+      "status": "pending",
+      "summary": "盛夏",
+      "event": "天热人躁，江湖纷争暗流涌动"
+    },
+    {
+      "id": "river_trip",
+      "month": "8月",
+      "time": "第1-2周",
+      "phase": "本番",
+      "name": "沧澜江行",
+      "status": "pending",
+      "summary": "江上之行",
+      "event": "乘船走沧澜江，离开日常环境，秘密与冲突的爆发期"
+    },
+    {
+      "id": "river_festival",
+      "month": "8月",
+      "time": "第3周",
+      "phase": "本番",
+      "name": "江畔中元灯会",
+      "status": "pending",
+      "summary": "中元灯会",
+      "event": "当地传统活动，夜会的天然舞台"
+    },
+    {
+      "id": "late_summer_free",
+      "month": "8月",
+      "time": "第4周",
+      "phase": "日常期",
+      "name": "夏末自由期",
+      "status": "pending",
+      "summary": "夏末",
+      "event": "自由时间增多，偶遇机会上升"
+    },
+    {
+      "id": "autumn_start",
+      "month": "9月",
+      "time": "第1周",
+      "phase": "准备期",
+      "name": "秋日",
+      "status": "pending",
+      "summary": "秋日",
+      "event": "天渐凉，江湖重新热闹"
+    },
+    {
+      "id": "midautumn",
+      "month": "9月",
+      "time": "第2周",
+      "phase": "本番",
+      "name": "中秋",
+      "status": "pending",
+      "summary": "中秋",
+      "event": "团圆与错过，告白和误会最容易发生的时期"
+    },
+    {
+      "id": "midautumn_aftermath",
+      "month": "9月",
+      "time": "第3-4周",
+      "phase": "余波",
+      "name": "中秋余韵",
+      "status": "pending",
+      "summary": "中秋余波",
+      "event": "关系变化浮出水面，新的人际格局形成"
+    },
+    {
+      "id": "journey_prep",
+      "month": "10月",
+      "time": "第1-2周",
+      "phase": "准备期",
+      "name": "远行准备",
+      "status": "pending",
+      "summary": "远行准备",
+      "event": "结伴、路线、盘缠的商量"
+    },
+    {
+      "id": "journey",
+      "month": "10月",
+      "time": "第3周",
+      "phase": "本番",
+      "name": "远行",
+      "status": "pending",
+      "summary": "远行",
+      "event": "离开日常环境，关系重新洗牌"
+    },
+    {
+      "id": "journey_return",
+      "month": "10月",
+      "time": "第4周",
+      "phase": "余波",
+      "name": "归来",
+      "status": "pending",
+      "summary": "归来",
+      "event": "日常恢复，旅途中的变化开始显现"
+    },
+    {
+      "id": "quiet_november",
+      "month": "11月",
+      "time": "第1-2周",
+      "phase": "日常期",
+      "name": "冬月平静期",
+      "status": "pending",
+      "summary": "平静期",
+      "event": "大事件后的平静期"
+    },
+    {
+      "id": "winter_court",
+      "month": "11月",
+      "time": "第3-4周",
+      "phase": "本番",
+      "name": "冬日官驿",
+      "status": "pending",
+      "summary": "官驿之事",
+      "event": "天寒地冻，官驿与江湖的往来渐密"
+    },
+    {
+      "id": "year_end",
+      "month": "12月",
+      "time": "第1-2周",
+      "phase": "准备期",
+      "name": "岁末准备",
+      "status": "pending",
+      "summary": "岁末准备",
+      "event": "临江城筹备岁末灯会"
+    },
+    {
+      "id": "year_end_lantern",
+      "month": "12月",
+      "time": "第3周",
+      "phase": "本番",
+      "name": "岁末灯会",
+      "status": "pending",
+      "summary": "岁末灯会",
+      "event": "点灯仪式，告白和确认关系的时机"
+    },
+    {
+      "id": "new_year",
+      "month": "12月",
+      "time": "第4周",
+      "phase": "余波",
+      "name": "除夕",
+      "status": "pending",
+      "summary": "除夕",
+      "event": "守岁，回顾一年"
+    },
+    {
+      "id": "winter_break",
+      "month": "1月",
+      "time": "第1-2周",
+      "phase": "日常期",
+      "name": "新年",
+      "status": "pending",
+      "summary": "新年",
+      "event": "新春，自由时间"
+    },
+    {
+      "id": "early_spring",
+      "month": "1月",
+      "time": "第3-4周",
+      "phase": "准备期",
+      "name": "早春",
+      "status": "pending",
+      "summary": "早春",
+      "event": "万物复苏，新一年的江湖开始"
+    },
+    {
+      "id": "valentine_prep",
+      "month": "2月",
+      "time": "第1周",
+      "phase": "准备期",
+      "name": "上元灯会准备",
+      "status": "pending",
+      "summary": "上元灯会准备",
+      "event": "上元灯会准备，暧昧关系变得明显"
+    },
+    {
+      "id": "lantern_day",
+      "month": "2月",
+      "time": "第2周",
+      "phase": "本番",
+      "name": "上元灯会",
+      "status": "pending",
+      "summary": "上元灯会",
+      "event": "隐藏的感情暴露，关系突破的时机"
+    },
+    {
+      "id": "lantern_after",
+      "month": "2月",
+      "time": "第3-4周",
+      "phase": "余波",
+      "name": "上元余韵",
+      "status": "pending",
+      "summary": "上元余波",
+      "event": "告白后的回应期，关系重新定义"
+    },
+    {
+      "id": "spring_prep",
+      "month": "3月",
+      "time": "第1-2周",
+      "phase": "准备期",
+      "name": "春日准备",
+      "status": "pending",
+      "summary": "春日准备",
+      "event": "临江城准备春日祭"
+    },
+    {
+      "id": "spring_festival",
+      "month": "3月",
+      "time": "第3周",
+      "phase": "本番",
+      "name": "春日祭",
+      "status": "pending",
+      "summary": "春日祭",
+      "event": "踏青与相遇，关系变化的关键节点"
+    },
+    {
+      "id": "year_end",
+      "month": "3月",
+      "time": "第4周",
+      "phase": "余波",
+      "name": "春末",
+      "status": "pending",
+      "summary": "春末",
+      "event": "一年江湖的收束，新的开始"
+    }
+  ]
+}
