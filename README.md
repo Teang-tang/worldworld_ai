@@ -1,5 +1,9 @@
 # AgentCosplayer
 
+<p align="center">
+  <img src="assets/agentcosplayer-logo.svg" alt="AgentCosplayer logo" width="520">
+</p>
+
 AgentCosplayer 是一个古风武侠主题的开放世界多 Agent 角色扮演 / 叙事游戏系统。
 AgentCosplayer is a wuxia-themed open-world multi-agent roleplay / narrative game system.
 

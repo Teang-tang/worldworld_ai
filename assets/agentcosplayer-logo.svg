@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 160" font-family="'Noto Serif SC', serif">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9a66b"/>
+      <stop offset="1" stop-color="#8a6a3c"/>
+    </linearGradient>
+  </defs>
+  <rect width="520" height="160" rx="16" fill="#10161f"/>
+  <rect x="1" y="1" width="518" height="158" rx="15" fill="none" stroke="#c9a66b" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- 剑 -->
+  <path d="M70 40c8 22 16 34 26 42M70 40c-8 22-16 34-26 42M70 40v72M44 112h52" stroke="url(#gold)" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <circle cx="70" cy="78" r="4" fill="#c9a66b"/>
+  <text x="130" y="70" fill="#e8e2d5" font-size="40" font-weight="600" letter-spacing="6">AgentCosplayer</text>
+  <text x="130" y="112" fill="#c9a66b" font-size="18" letter-spacing="10">沧 澜 江 湖</text>
+</svg>
