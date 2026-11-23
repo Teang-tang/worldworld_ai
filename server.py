@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from app.agent_factory import initialize_conversation_agents, reload_conversation_agent
 from app.consolidation.flow import memory_consolidation_flow
 from app.narrator_service import narrator_service
+from app.proactivity import run_offline_progression
 from app.conversation_flow import (
     bootstrap_new_characters,
     generate_choices,
@@ -602,6 +603,10 @@ async def _chat_stream(user_input: str, mode: Literal["participate", "observe"] 
     )
     targets = narrator_output.targets if narrator_output is not None else []
     new_character_specs = narrator_output.new_characters if narrator_output is not None else []
+
+    # 1.4 离线推进：旁白跳跃时间时，生成角色这段时间的主动性行为
+    if is_narrator_valid and narrator_output is not None and not observation_mode:
+        await run_offline_progression(narrator_output)
 
     # 1.5 处理 narrator 请求的新角色（孵化成功后加入 targets）
     targets, created_new_characters = await bootstrap_new_characters(

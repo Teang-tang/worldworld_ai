@@ -22,6 +22,7 @@ from app.llm_schema import (
     LLMEpisodeMemory,
     LLMNarratorOutput,
     LLMNewCharacterProfile,
+    LLMProactivityOutput,
     LLMStateUpdate,
     LLMUnderstandingPatch,
 )
@@ -36,6 +37,7 @@ from prompts.runtime_prompts import (
     CHOICES,
     NARRATOR,
     NARRATOR_OBSERVATION,
+    PROACTIVITY,
     STATE_UPDATER,
 )
 from prompts.worldgen_prompts import CHARACTER_FACTORY
@@ -52,6 +54,7 @@ _observation_narrator_agent: ConversationAgent | None = None
 _choices_agent: Agent[None, LLMChoices] | None = None
 _state_updater_agent: Agent[None, LLMStateUpdate] | None = None
 _character_factory_agent: Agent[None, LLMNewCharacterProfile] | None = None
+_proactivity_agent: Agent[None, LLMProactivityOutput] | None = None
 _consolidation_agents: dict[str, StructuredAgent] = {}
 
 
@@ -252,6 +255,20 @@ def get_character_factory_agent() -> Agent[None, LLMNewCharacterProfile]:
             output_type=LLMNewCharacterProfile,
         )
     return _character_factory_agent
+
+
+def get_proactivity_agent() -> Agent[None, LLMProactivityOutput]:
+    global _proactivity_agent
+
+    if _proactivity_agent is None:
+        config = get_llm_config()
+        _proactivity_agent = _build_agent(
+            name="proactivity",
+            instructions=PROACTIVITY,
+            config=config,
+            output_type=LLMProactivityOutput,
+        )
+    return _proactivity_agent
 
 
 def _ensure_consolidation_agents() -> None:

@@ -164,6 +164,18 @@ class LLMStateUpdate(BaseModel):
     triggered_world_events: list[str] = Field(default_factory=list)
 
 
+class LLMProactivityOutput(BaseModel):
+    """离线推进：时间跳跃时角色主动性行为的输出。
+
+    proactive_events 每个条目以【角色显示名：事件名】开头，
+    由编排层写入旁白的「待触发事件」队列（pending_events.json）。
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    proactive_events: list[str] = Field(default_factory=list)
+
+
 class LLMChoices(BaseModel):
     choices: list[ChoiceText]
 

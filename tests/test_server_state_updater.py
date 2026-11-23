@@ -184,6 +184,9 @@ async def test_chat_stream_yields_response_done_before_choices(monkeypatch):
     def fake_schedule_detect_and_consolidate(turn):
         maintenance_calls.append(("memory", turn))
 
+    async def fake_run_offline_progression(_narrator_output):
+        return None
+
     monkeypatch.setattr(server_module.narrator_service.__class__, "route", fake_route)
     monkeypatch.setattr(
         server_module.message_router,
@@ -197,6 +200,7 @@ async def test_chat_stream_yields_response_done_before_choices(monkeypatch):
     )
     monkeypatch.setattr(server_module, "run_agent_in_scene", fake_run_agent_in_scene)
     monkeypatch.setattr(server_module, "generate_choices", fake_generate_choices)
+    monkeypatch.setattr(server_module, "run_offline_progression", fake_run_offline_progression)
     monkeypatch.setattr(server_module, "_get_agent_display_name", lambda name: name)
     monkeypatch.setattr(server_module, "_start_state_update", fake_start_state_update)
     monkeypatch.setattr(
@@ -262,6 +266,9 @@ async def test_new_chat_cancels_pending_choices(monkeypatch):
             raise
         return ["过期选项"]
 
+    async def fake_run_offline_progression(_narrator_output):
+        return None
+
     monkeypatch.setattr(server_module.narrator_service.__class__, "route", fake_route)
     monkeypatch.setattr(
         server_module.message_router,
@@ -275,6 +282,7 @@ async def test_new_chat_cancels_pending_choices(monkeypatch):
     )
     monkeypatch.setattr(server_module, "run_agent_in_scene", fake_run_agent_in_scene)
     monkeypatch.setattr(server_module, "generate_choices", fake_generate_choices)
+    monkeypatch.setattr(server_module, "run_offline_progression", fake_run_offline_progression)
     monkeypatch.setattr(server_module, "_get_agent_display_name", lambda name: name)
     monkeypatch.setattr(server_module, "_start_state_update", lambda: None)
     monkeypatch.setattr(
