@@ -32,6 +32,7 @@ from app.conversation_flow import (
 from app.memory.indexer import rebuild_memory_index, rebuild_understanding_index
 from repository.character_repo import character_repo
 from models import EpisodeMemory, Understanding
+from models.dates import parse_cn_date, to_wuxia_date
 from repository.memory_store import read_memory_jsonl, read_understandings
 from repository.save_manager import (
     delete_save_leaf,
@@ -219,10 +220,17 @@ def _memory_graph_agents() -> list[dict]:
     return agents
 
 
+def _display_wuxia_date(date_text: str) -> str:
+    """把记忆里的日期统一转成武侠纪年展示（4月3日 → 槐月初三）。"""
+    parsed = parse_cn_date(date_text or "")
+    return to_wuxia_date(*parsed) if parsed else (date_text or "")
+
+
 def _episode_node(agent_name: str, episode: EpisodeMemory, index: int) -> dict:
     key = episode.id or f"row-{index}"
     label = episode.title or episode.content or key
-    full_label = f"{episode.date} · {label}" if episode.date else label
+    display_date = _display_wuxia_date(episode.date)
+    full_label = f"{display_date} · {label}" if display_date else label
     return {
         "id": f"episode:{key}",
         "label": _clip_text(full_label, _MEMORY_GRAPH_LABEL_LIMIT),
@@ -234,7 +242,7 @@ def _episode_node(agent_name: str, episode: EpisodeMemory, index: int) -> dict:
             "type": "episode",
             "type_label": "Episode",
             "title": episode.title or "未命名记忆",
-            "date": episode.date,
+            "date": display_date,
             "time": episode.time,
             "location": episode.location,
             "participants": episode.participants,

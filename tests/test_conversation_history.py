@@ -265,5 +265,5 @@ def test_extract_game_date_anchors_reads_structured_narrator_date(temp_raw_dir):
         )
 
     assert extract_game_date_anchors() == [
-        {"date": "4月3日", "first_turn": 5, "last_turn": 5}
+        {"date": "槐月初三", "first_turn": 5, "last_turn": 5}
     ]

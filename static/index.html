@@ -29,7 +29,6 @@
   <g id="ic-trash"><path d="M6 2h4M2 4h12M5 4l.5 9h5l.5-9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>
   <g id="ic-chevron-left"><path d="m15 18-6-6 6-6"/></g>
   <g id="ic-download"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></g>
-  <g id="ic-quill"><path d="M4 20l3-1L19 7l-3-3L4 16l-1 4z"/><path d="m16 5 3 3"/></g>
 </defs></svg>
 <div
   id="app"
@@ -175,25 +174,8 @@
       </button>
 
       <div class="export-menu" x-show="exportMenuOpen" x-cloak @click.outside="exportMenuOpen = false">
-        <div class="export-menu-title">导出故事</div>
-        <button type="button" class="export-menu-item" @click="exportMenuOpen = false; downloadStory()">
-          <span class="export-menu-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-download"></use></svg>
-          </span>
-          <span class="export-menu-text">
-            <span class="export-menu-label">直接导出</span>
-            <span class="export-menu-desc">Markdown 原文，即时下载</span>
-          </span>
-        </button>
-        <button type="button" class="export-menu-item" @click="exportMenuOpen = false; polishStory()">
-          <span class="export-menu-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-quill"></use></svg>
-          </span>
-          <span class="export-menu-text">
-            <span class="export-menu-label">小说化润色</span>
-            <span class="export-menu-desc">LLM 改写为小说，稍慢</span>
-          </span>
-        </button>
+        <button type="button" @click="exportMenuOpen = false; downloadStory()">直接导出</button>
+        <button type="button" @click="exportMenuOpen = false; polishStory()">小说化润色</button>
       </div>
 
 

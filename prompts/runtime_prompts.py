@@ -329,7 +329,7 @@ characters_status：
 current_narrator_status：当前时间 槐月初四 酉时；待触发事件：- [ ] 【沈清梧：一起去看灯会】槐月初十 未时 灯市；最近叙事焦点：两人傍晚并肩走了一段，关系刚开始升温。
 recent_history：沈清梧和玩家傍晚并肩走了一段路，气氛刚热起来，沈清梧话比平时多了些。
 输出：
-{"narrative_focus":"沈清梧和玩家并肩走后关系升温，但她藏着的事正被外部催逼，暗流浮起","recent_world_event":"","triggered":[],"add_event":["【沈清梧：找上门的信】4月4日傍晚 巷口驿站外。沈清梧的佩剑穗子第三次被风吹动，她借口去买东西躲到驿站外，背过身拆开那封信，信上只写着——『你答应的时候到了』。玩家跟出来正撞见她背对人群、手指捏着信纸，她回头时脸上的紧绷还没来得及收。"],"triggered_world_events":[],"world_schedule_update":""}
+{"narrative_focus":"沈清梧和玩家并肩走后关系升温，但她藏着的事正被外部催逼，暗流浮起","recent_world_event":"","triggered":[],"add_event":["【沈清梧：找上门的信】槐月初四 傍晚 巷口驿站外。沈清梧的佩剑穗子第三次被风吹动，她借口去买东西躲到驿站外，背过身拆开那封信，信上只写着——『你答应的时候到了』。玩家跟出来正撞见她背对人群、手指捏着信纸，她回头时脸上的紧绷还没来得及收。"],"triggered_world_events":[],"world_schedule_update":""}
 </eg>
 
 <eg name="world_event_into_current_line">
@@ -343,7 +343,7 @@ characters_status：
 current_narrator_status：当前时间 榴月初十 申时；待触发事件：无；最近叙事焦点：玩家和沈清梧这几天关系升温。
 recent_history：散集后大家陆续往校场走，开始张罗武林大会的事。
 输出：
-{"narrative_focus":"武林大会筹备周开始，沈清梧想借筹备和玩家多待在一起","recent_world_event":"（准备期）校场边支起了擂台和报名处，告示上反复贴着大会须知，三三两两的人在挑自己要报的比试","triggered":[],"add_event":["【沈清梧：约你搭档比试】5月10日傍晚 校场角落。报名快截止，沈清梧拿着名册找到玩家，说『双人比试就差一个搭档，你跟我一组吧』，话说得急，手却已经把名册塞到玩家面前。"],"triggered_world_events":["武林大会筹备"],"world_schedule_update":""}
+{"narrative_focus":"武林大会筹备周开始，沈清梧想借筹备和玩家多待在一起","recent_world_event":"（准备期）校场边支起了擂台和报名处，告示上反复贴着大会须知，三三两两的人在挑自己要报的比试","triggered":[],"add_event":["【沈清梧：约你搭档比试】榴月初十 傍晚 校场角落。报名快截止，沈清梧拿着名册找到玩家，说『双人比试就差一个搭档，你跟我一组吧』，话说得急，手却已经把名册塞到玩家面前。"],"triggered_world_events":["武林大会筹备"],"world_schedule_update":""}
 </eg>
 
 <eg name="hold_space">

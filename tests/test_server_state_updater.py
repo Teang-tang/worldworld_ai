@@ -535,7 +535,7 @@ async def test_api_memory_graph_links_understandings_to_episodes(monkeypatch):
             "content": "玩家会认真履行约定。",
         }
     ]
-    assert episode["meta"]["date"] == "4月3日"
+    assert episode["meta"]["date"] == "槐月初三"
     assert episode["meta"]["time"] == "4月3日 16:10"
     assert "[turn=" not in episode["meta"]["raw_dialogue_preview"]
     assert "旁白" not in episode["meta"]["raw_dialogue_preview"]

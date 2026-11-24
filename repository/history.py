@@ -6,7 +6,7 @@ import os
 from collections.abc import Iterator
 from datetime import datetime
 
-from models.dates import canonical_cn_date
+from models.dates import parse_cn_date, to_wuxia_date
 from repository.config import character_path
 from repository.narrator_output import extract_narrator_output, raw_message_text
 
@@ -175,7 +175,8 @@ def extract_game_date_anchors() -> list[dict]:
                 continue
             payload = extract_narrator_output(msg)
             date_source = payload.get("date") if payload else msg.get("content")
-            date = canonical_cn_date(str(date_source or ""))
+            parsed = parse_cn_date(str(date_source or ""))
+            date = to_wuxia_date(*parsed) if parsed else ""
             if not date:
                 continue
             if current is None or current["date"] != date:
