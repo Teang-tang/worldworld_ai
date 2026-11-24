@@ -28,6 +28,7 @@
   <g id="ic-close"><path d="M6 6 18 18"/><path d="m18 6-12 12"/></g>
   <g id="ic-trash"><path d="M6 2h4M2 4h12M5 4l.5 9h5l.5-9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>
   <g id="ic-chevron-left"><path d="m15 18-6-6 6-6"/></g>
+  <g id="ic-download"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></g>
 </defs></svg>
 <div
   id="app"
@@ -157,6 +158,19 @@
         <span class="btn-label">世界线</span>
       </button>
 
+      <button
+        type="button"
+        class="ghost-btn menu-btn"
+        x-show="messages.length"
+        aria-label="导出故事"
+        title="导出故事"
+        @click="downloadStory()"
+      >
+        <span class="btn-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-download"></use></svg>
+        </span>
+        <span class="btn-label">导出</span>
+      </button>
 
 
       <button

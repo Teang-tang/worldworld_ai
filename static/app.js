@@ -292,6 +292,29 @@ document.addEventListener("alpine:init", () => {
       }
     },
 
+    async downloadStory() {
+      try {
+        const res = await this.fetchJson("/api/export");
+        const markdown = res.markdown || "";
+        if (!markdown) {
+          this.setNotice("暂无可导出的故事内容。", "error");
+          return;
+        }
+        const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "story.md";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        this.pushToast("故事已导出。");
+      } catch (error) {
+        this.setNotice("导出失败，请稍后再试。", "error");
+      }
+    },
+
     pushToast(message, tone = "success") {
       const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
       this.toasts.push({ id, message, tone });
