@@ -164,7 +164,8 @@
         x-show="messages.length"
         aria-label="导出故事"
         title="导出故事"
-        @click="downloadStory()"
+        @click="exportMenuOpen = !exportMenuOpen"
+        @click.outside="exportMenuOpen = false"
       >
         <span class="btn-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-download"></use></svg>
@@ -172,19 +173,10 @@
         <span class="btn-label">导出</span>
       </button>
 
-      <button
-        type="button"
-        class="ghost-btn menu-btn"
-        x-show="messages.length"
-        aria-label="小说化"
-        title="小说化（LLM 润色，较慢）"
-        @click="polishStory()"
-      >
-        <span class="btn-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-download"></use></svg>
-        </span>
-        <span class="btn-label">小说化</span>
-      </button>
+      <div class="export-menu" x-show="exportMenuOpen" x-cloak @click.outside="exportMenuOpen = false">
+        <button type="button" @click="exportMenuOpen = false; downloadStory()">直接导出</button>
+        <button type="button" @click="exportMenuOpen = false; polishStory()">小说化润色</button>
+      </div>
 
 
       <button

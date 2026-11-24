@@ -13,7 +13,7 @@ from repository.llm.config import get_llm_config
 from repository.log_config.routing import routing_logger
 from repository.config import AGENT_RUN_TIMEOUT_SECONDS
 from models.character import get_display_name
-from models.dates import canonical_cn_date
+from models.dates import canonical_cn_date, parse_cn_date, to_wuxia_date
 from repository.agent_files import read_agent_file
 from repository.config import get_agent_names
 from repository.history import load_conversation_history
@@ -59,7 +59,8 @@ def render_story_markdown(title: str = "《沧澜江湖》") -> str:
         payload = extract_narrator_output(msg)
 
         if role == "narrator":
-            date = canonical_cn_date(str(payload.get("date", ""))) or ""
+            parsed = parse_cn_date(str(payload.get("date", "")))
+            date = to_wuxia_date(*parsed) if parsed else ""
             scene = (payload.get("scene_description") or "").strip()
             if not scene:
                 # 开场消息等无结构化字段时，回退到 content

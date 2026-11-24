@@ -144,8 +144,8 @@ NARRATOR = r"""<goal>
 Return the result in this exact JSON format:
 {{
   "targets": ["角色id"],
-  "date": "X月X日 星期X",
-  "time": "XX:XX",
+  "date": "槐月初三",
+  "time": "辰时",
   "location": "地点",
   "present_characters": {{
     "玩家显示名": "位置/站位/简短状态",
@@ -168,6 +168,12 @@ Return the result in this exact JSON format:
 如果本轮没有新角色生成，请将 new_characters 设置为空数组 `[]`。
 character_locations 必须包含所有主要角色，不在本轮场景的角色也要写。
 </output_format>
+
+<time_notation>
+日期与时间一律用武侠纪年，不要用阿拉伯数字日期或星期：
+- date：农历月份雅称 + 初X纪日，如「槐月初三」（正月/杏月/桃月/槐月/榴月/荷月/兰月/桂月/菊月/阳月/冬月/腊月 + 初一…初十/十一…十九/二十…三十）。
+- time：十二时辰，如「辰时」（子丑寅卯辰巳午未申酉戌亥）。
+</time_notation>
 
 <examples>
 <example scene="原地延续：苏映雪/温晚 在场">
@@ -249,8 +255,8 @@ NARRATOR_OBSERVATION = r"""<goal>
 Return the result in this exact JSON format:
 {{
   "targets": ["角色id"],
-  "date": "X月X日 星期X",
-  "time": "XX:XX",
+  "date": "槐月初三",
+  "time": "辰时",
   "location": "地点",
   "present_characters": {{
     "角色显示名": "位置/站位/简短状态"

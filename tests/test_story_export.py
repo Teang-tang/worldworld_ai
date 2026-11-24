@@ -48,8 +48,8 @@ def test_render_story_markdown_groups_and_renders(monkeypatch):
 
     out = render_story_markdown("《沧澜江湖》")
     assert "# 《沧澜江湖》" in out
-    assert "## 4月3日" in out
-    assert "## 4月4日" in out  # 日期变化开新章
+    assert "## 槐月初三" in out  # 章节标题用武侠纪年
+    assert "## 槐月初四" in out  # 日期变化开新章
     assert "晨雾从江面往岸上涌" in out
     assert "**顾易**：（抱拳）在下初来乍到。" in out
     assert "**沈清梧**：（目光落下）带路？" in out

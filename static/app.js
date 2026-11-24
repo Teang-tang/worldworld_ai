@@ -10,6 +10,7 @@ document.addEventListener("alpine:init", () => {
     noticeTone: "",
     noticeTimer: null,
     storyModalOpen: false,
+    exportMenuOpen: false,
     confirmDialog: {
       open: false,
       title: "",

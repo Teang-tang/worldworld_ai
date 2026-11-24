@@ -278,6 +278,36 @@ svg {
   text-align: center;
 }
 
+.export-menu {
+  position: absolute;
+  top: 48px;
+  right: 160px;
+  min-width: 150px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffbf7;
+  box-shadow: 0 18px 36px rgba(60, 30, 30, 0.12);
+  z-index: 60;
+}
+
+.export-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.export-menu button:hover {
+  background: rgba(180, 90, 100, 0.08);
+}
+
 .date-menu-list {
   list-style: none;
   margin: 0;
