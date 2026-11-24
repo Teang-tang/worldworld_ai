@@ -300,19 +300,39 @@ document.addEventListener("alpine:init", () => {
           this.setNotice("暂无可导出的故事内容。", "error");
           return;
         }
-        const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "story.md";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        this._saveMarkdown(markdown, "story.md");
         this.pushToast("故事已导出。");
       } catch (error) {
         this.setNotice("导出失败，请稍后再试。", "error");
       }
+    },
+
+    async polishStory() {
+      this.pushToast("小说化润色中，可能需要一两分钟…");
+      try {
+        const res = await this.fetchJson("/api/export/polish", { method: "POST" });
+        const markdown = res.markdown || "";
+        if (!markdown) {
+          this.setNotice("暂无可导出的故事内容。", "error");
+          return;
+        }
+        this._saveMarkdown(markdown, "story-novel.md");
+        this.pushToast("小说已导出。");
+      } catch (error) {
+        this.setNotice("润色失败，请稍后再试。", "error");
+      }
+    },
+
+    _saveMarkdown(markdown, filename) {
+      const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     },
 
     pushToast(message, tone = "success") {

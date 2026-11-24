@@ -23,7 +23,7 @@ from app.agent_factory import initialize_conversation_agents, reload_conversatio
 from app.consolidation.flow import memory_consolidation_flow
 from app.narrator_service import narrator_service
 from app.proactivity import run_offline_progression
-from app.story_export import render_story_markdown
+from app.story_export import render_story_markdown, polish_story
 from app.conversation_flow import (
     bootstrap_new_characters,
     generate_choices,
@@ -505,6 +505,13 @@ async def api_stories() -> JSONResponse:
 async def api_export() -> JSONResponse:
     """导出本局故事为 Markdown 小说。"""
     markdown = render_story_markdown()
+    return JSONResponse({"title": "《沧澜江湖》", "markdown": markdown})
+
+
+@app.post("/api/export/polish")
+async def api_export_polish() -> JSONResponse:
+    """用 LLM 把故事逐章润色成武侠小说正文（较慢，逐章调用）。"""
+    markdown = await polish_story()
     return JSONResponse({"title": "《沧澜江湖》", "markdown": markdown})
 
 

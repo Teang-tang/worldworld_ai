@@ -37,6 +37,7 @@ from prompts.runtime_prompts import (
     CHOICES,
     NARRATOR,
     NARRATOR_OBSERVATION,
+    NOVEL_REWRITER,
     PROACTIVITY,
     STATE_UPDATER,
 )
@@ -55,6 +56,7 @@ _choices_agent: Agent[None, LLMChoices] | None = None
 _state_updater_agent: Agent[None, LLMStateUpdate] | None = None
 _character_factory_agent: Agent[None, LLMNewCharacterProfile] | None = None
 _proactivity_agent: Agent[None, LLMProactivityOutput] | None = None
+_novel_rewriter_agent: Agent[None, str] | None = None
 _consolidation_agents: dict[str, StructuredAgent] = {}
 
 
@@ -269,6 +271,21 @@ def get_proactivity_agent() -> Agent[None, LLMProactivityOutput]:
             output_type=LLMProactivityOutput,
         )
     return _proactivity_agent
+
+
+def get_novel_rewriter_agent() -> Agent[None, str]:
+    """小说化润色 agent：文本输出（非结构化），返回润色后的正文。"""
+    global _novel_rewriter_agent
+
+    if _novel_rewriter_agent is None:
+        config = get_llm_config()
+        _novel_rewriter_agent = Agent(
+            _make_sdk_model(config),
+            name="novel_rewriter",
+            instructions=NOVEL_REWRITER,
+            model_settings=_build_model_settings(config),
+        )
+    return _novel_rewriter_agent
 
 
 def _ensure_consolidation_agents() -> None:

@@ -1,6 +1,6 @@
 """app.story_export 故事导出的纯逻辑测试。"""
 
-from app.story_export import _strip_header, render_story_markdown
+from app.story_export import _strip_header, render_story_markdown, split_chapters
 
 
 def test_strip_header_removes_heading():
@@ -53,3 +53,18 @@ def test_render_story_markdown_groups_and_renders(monkeypatch):
     assert "晨雾从江面往岸上涌" in out
     assert "**顾易**：（抱拳）在下初来乍到。" in out
     assert "**沈清梧**：（目光落下）带路？" in out
+
+
+def test_split_chapters_splits_by_heading():
+    md = "# 《沧澜江湖》\n\n## 4月3日\n\n> 场景一\n\n## 4月4日\n\n> 场景二\n"
+    chapters = split_chapters(md)
+    assert len(chapters) == 2
+    assert chapters[0][0] == "4月3日"
+    assert "场景一" in chapters[0][1]
+    assert chapters[1][0] == "4月4日"
+    assert "场景二" in chapters[1][1]
+
+
+def test_split_chapters_no_heading():
+    assert split_chapters("") == []
+    assert split_chapters("# 只有标题\n\n正文") == []
