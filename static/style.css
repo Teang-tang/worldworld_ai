@@ -281,31 +281,75 @@ svg {
 .export-menu {
   position: absolute;
   top: 48px;
-  right: 160px;
-  min-width: 150px;
-  padding: 6px;
+  right: 152px;
+  width: 224px;
+  padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   background: #fffbf7;
-  box-shadow: 0 18px 36px rgba(60, 30, 30, 0.12);
+  box-shadow: 0 18px 40px rgba(60, 30, 30, 0.14);
   z-index: 60;
 }
 
-.export-menu button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 9px 12px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  font-size: 13px;
-  cursor: pointer;
+.export-menu-title {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  padding: 6px 10px 8px;
+  border-bottom: 1px dashed var(--line);
+  margin-bottom: 6px;
 }
 
-.export-menu button:hover {
+.export-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.export-menu-item:hover {
   background: rgba(180, 90, 100, 0.08);
+}
+
+.export-menu-icon {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(180, 90, 100, 0.1);
+  color: #b45a64;
+}
+
+.export-menu-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.export-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.export-menu-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.export-menu-desc {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .date-menu-list {

@@ -40,7 +40,7 @@ CHARACTER = r"""<goal>
 
 {{
   "content": "## {display_name}\n（动作）对话",
-  "memory": "## X月X日\n- **时间/地点/在场**：他说了什么（原话），做了什么；我说了什么，做了什么。我的感受。",
+  "memory": "## 槐月初三\n- **时间/地点/在场**：他说了什么（原话），做了什么；我说了什么，做了什么。我的感受。",
   "status": {{"字段": "内容"}},
   "triggered": ["打算名称"],
   "add_event": ["【打算名称】描述"],
@@ -83,10 +83,10 @@ status: {status_fields}
 （场景假设：在场有玩家与好友苏映雪。苏映雪找借口先离开，把空间留给我和玩家。）
 {{
   "content": "## {display_name}\n（放下手里的剑，看了玩家一眼）那当然，我练的还能差吗。",
-  "memory": "## 2月20日\n- **傍晚/客栈后堂/我、玩家、苏映雪**：玩家主动留下帮我收拾，我说不用，玩家没走，站在旁边搭手。苏映雪看了一眼说\"我去把药还了\"就先走了。收完后玩家试了我新泡的茶，说\"比外面铺子的好多了\"，我有点开心，只回\"那当然\"。在意玩家为什么被拒了还不走，也在意苏映雪是不是看出了什么。",
+  "memory": "## 杏月二十\n- **傍晚/客栈后堂/我、玩家、苏映雪**：玩家主动留下帮我收拾，我说不用，玩家没走，站在旁边搭手。苏映雪看了一眼说\"我去把药还了\"就先走了。收完后玩家试了我新泡的茶，说\"比外面铺子的好多了\"，我有点开心，只回\"那当然\"。在意玩家为什么被拒了还不走，也在意苏映雪是不是看出了什么。",
   "status": {{"身份": "云隐剑派弟子，刚拜入山门", "心境": "有点开心", "和玩家的关系": "有好感", "在意的事": "玩家今天留下是真心的吗"}},
   "triggered": ["收拾后堂"],
-  "add_event": ["【还药】2月21日把借来的药包带去还给玩家"],
+  "add_event": ["【还药】杏月二十一把借来的药包带去还给玩家"],
 }}
 </example>
 """
@@ -177,37 +177,37 @@ character_locations 必须包含所有主要角色，不在本轮场景的角色
 
 <examples>
 <example scene="原地延续：苏映雪/温晚 在场">
-<input>玩家看着苏映雪说："刚才的事别告诉别人。" 当前场景：客栈后堂，苏映雪和温晚都在场。待触发事件：【温晚：退回的药包】10月2日 19:30 医馆。</input>
+<input>玩家看着苏映雪说："刚才的事别告诉别人。" 当前场景：客栈后堂，苏映雪和温晚都在场。待触发事件：【温晚：退回的药包】阳月初二 戌时 医馆。</input>
 <output>
-{{"targets": ["suyingxue", "wenwan"], "date": "10月2日 星期一", "time": "18:10", "location": "客栈后堂", "present_characters": {{"玩家显示名": "面对苏映雪，压低声音", "suyingxue": "玩家对面", "wenwan": "几步外的门边"}}, "scene_description": "后堂里没有旁人，前厅传来收拾桌椅的动静。", "character_locations": {{"玩家显示名": "客栈后堂", "suyingxue": "客栈后堂", "wenwan": "客栈后堂"}}, "new_characters": []}}
+{{"targets": ["suyingxue", "wenwan"], "date": "阳月初二", "time": "酉时", "location": "客栈后堂", "present_characters": {{"玩家显示名": "面对苏映雪，压低声音", "suyingxue": "玩家对面", "wenwan": "几步外的门边"}}, "scene_description": "后堂里没有旁人，前厅传来收拾桌椅的动静。", "character_locations": {{"玩家显示名": "客栈后堂", "suyingxue": "客栈后堂", "wenwan": "客栈后堂"}}, "new_characters": []}}
 </output>
 </example>
 
 <example scene="跳到待触发事件：顺滑过渡到温晚所在处">
-<input>玩家点头说"好"。当前时间：10月2日 09:28。当前场景：苏映雪在玩家旁边。待触发事件：【温晚：当面确认】10月2日 09:40 医馆门口。</input>
+<input>玩家点头说"好"。当前时间：阳月初二 巳时。当前场景：苏映雪在玩家旁边。待触发事件：【温晚：当面确认】阳月初二 巳时 医馆门口。</input>
 <output>
-{{"targets": ["suyingxue", "wenwan"], "date": "10月2日 星期一", "time": "09:40", "location": "医馆门口", "present_characters": {{"玩家显示名": "医馆门口，手里拿着药包", "suyingxue": "玩家身侧，拿着佩剑", "wenwan": "医馆门边"}}, "scene_description": "时间来到 09:40，苏映雪收起剑站直，示意玩家一起走，街那头传来药铺的捣药声，温晚的门半开着。", "character_locations": {{"玩家显示名": "医馆门口", "suyingxue": "医馆门口", "wenwan": "医馆门口"}}, "new_characters": []}}
+{{"targets": ["suyingxue", "wenwan"], "date": "阳月初二", "time": "巳时", "location": "医馆门口", "present_characters": {{"玩家显示名": "医馆门口，手里拿着药包", "suyingxue": "玩家身侧，拿着佩剑", "wenwan": "医馆门边"}}, "scene_description": "时间来到 巳时，苏映雪收起剑站直，示意玩家一起走，街那头传来药铺的捣药声，温晚的门半开着。", "character_locations": {{"玩家显示名": "医馆门口", "suyingxue": "医馆门口", "wenwan": "医馆门口"}}, "new_characters": []}}
 </output>
 </example>
 
 <example scene="场景收束，跳到数小时后的待触发事件">
-<input>玩家和温晚、苏映雪约好稍后一起行事，说"好，那就这么说定了。" 当前时间：4月6日 08:19。当前场景：温晚、苏映雪在玩家身旁。待触发事件：【沈清梧：山道偶遇】4月6日 午时 山道。沈清梧假装偶遇玩家，低声问"那件事……你要不要也来看看"。</input>
+<input>玩家和温晚、苏映雪约好稍后一起行事，说"好，那就这么说定了。" 当前时间：槐月初六 辰时。当前场景：温晚、苏映雪在玩家身旁。待触发事件：【沈清梧：山道偶遇】槐月初六 午时 山道。沈清梧假装偶遇玩家，低声问"那件事……你要不要也来看看"。</input>
 <output>
-{{"targets": ["shenqingwu"], "date": "4月6日 星期一", "time": "12:28", "location": "山道", "present_characters": {{"玩家显示名": "刚走出客栈", "shenqingwu": "从山道另一头走来，手指扣着剑柄"}}, "scene_description": "午时，山道上行人渐多。沈清梧从人流里走来，和玩家的视线撞上。", "character_locations": {{"玩家显示名": "山道", "shenqingwu": "山道", "wenwan": "医馆", "suyingxue": "医馆"}}, "new_characters": []}}
+{{"targets": ["shenqingwu"], "date": "槐月初六", "time": "午时", "location": "山道", "present_characters": {{"玩家显示名": "刚走出客栈", "shenqingwu": "从山道另一头走来，手指扣着剑柄"}}, "scene_description": "午时，山道上行人渐多。沈清梧从人流里走来，和玩家的视线撞上。", "character_locations": {{"玩家显示名": "山道", "shenqingwu": "山道", "wenwan": "医馆", "suyingxue": "医馆"}}, "new_characters": []}}
 </output>
 </example>
 
 <example scene="touchable + relation-bearing spawn：远程联系">
-<input>玩家收到一封没有署名的信，展开一看是找沈清梧的人递来的，立刻把信递给沈清梧。当前场景：客栈客房。当前时间：4月24日 08:40。待触发事件：无。</input>
+<input>玩家收到一封没有署名的信，展开一看是找沈清梧的人递来的，立刻把信递给沈清梧。当前场景：客栈客房。当前时间：槐月二十四 辰时。待触发事件：无。</input>
 <output>
-{{"targets": ["shenqingwu"], "date": "4月24日 星期六", "time": "08:40", "location": "客栈客房", "present_characters": {{"玩家显示名": "窗边，刚读完信又把它递给沈清梧", "shenqingwu": "玩家身边", "送信人": "门外，正等着沈清梧回应"}}, "scene_description": "门外的人没有走，隔着门直接问：'沈姑娘在吗？时间提前了。' 房里安静下来。", "character_locations": {{"玩家显示名": "客栈客房", "shenqingwu": "客栈客房", "送信人": "门外"}}, "new_characters": [{{"name_hint": "", "background_hint": "沈清梧的同门师弟，从小跟着沈清梧练剑，难得来找一次就有要紧事，说话爽快、习惯把事情直接挑明。", "initial_location": "门外"}}]}}
+{{"targets": ["shenqingwu"], "date": "槐月二十四", "time": "辰时", "location": "客栈客房", "present_characters": {{"玩家显示名": "窗边，刚读完信又把它递给沈清梧", "shenqingwu": "玩家身边", "送信人": "门外，正等着沈清梧回应"}}, "scene_description": "门外的人没有走，隔着门直接问：'沈姑娘在吗？时间提前了。' 房里安静下来。", "character_locations": {{"玩家显示名": "客栈客房", "shenqingwu": "客栈客房", "送信人": "门外"}}, "new_characters": [{{"name_hint": "", "background_hint": "沈清梧的同门师弟，从小跟着沈清梧练剑，难得来找一次就有要紧事，说话爽快、习惯把事情直接挑明。", "initial_location": "门外"}}]}}
 </output>
 </example>
 
 <example scene="错过事件：沈清梧替出后果">
-<input>玩家晚上才回到医馆。当前时间：10月2日 21:10。待触发事件：【温晚：退回的药包】10月2日 19:30 医馆。</input>
+<input>玩家晚上才回到医馆。当前时间：阳月初二 亥时。待触发事件：【温晚：退回的药包】阳月初二 戌时 医馆。</input>
 <output>
-{{"targets": ["shenqingwu"], "date": "10月2日 星期一", "time": "21:10", "location": "医馆", "present_characters": {{"玩家显示名": "门口", "shenqingwu": "长案旁", "wenwan": "场外"}}, "scene_description": "掌柜从柜台后探出头看了一眼，见到玩家就皱了下眉：'你总算来了？刚才那位等了你很久，药包和字条都放在案上了。' 案上确实压着一张字条。", "character_locations": {{"玩家显示名": "医馆", "shenqingwu": "医馆", "wenwan": "已离开"}}, "new_characters": []}}
+{{"targets": ["shenqingwu"], "date": "阳月初二", "time": "亥时", "location": "医馆", "present_characters": {{"玩家显示名": "门口", "shenqingwu": "长案旁", "wenwan": "场外"}}, "scene_description": "掌柜从柜台后探出头看了一眼，见到玩家就皱了下眉：'你总算来了？刚才那位等了你很久，药包和字条都放在案上了。' 案上确实压着一张字条。", "character_locations": {{"玩家显示名": "医馆", "shenqingwu": "医馆", "wenwan": "已离开"}}, "new_characters": []}}
 </output>
 </example>
 </examples>
@@ -274,16 +274,16 @@ character_locations 必须包含所有主要角色，不在本轮场景的角色
 
 <examples>
 <example scene="被观察角色独自一人">
-<input>玩家想旁观：沈清梧。当前时间：4月5日 16:30。沈清梧打算：[ ] 【练剑】傍晚在山门后练一套新学的剑法。温晚打算：[ ] 【抓药】4月5日 傍晚 医馆，抓药。</input>
+<input>玩家想旁观：沈清梧。当前时间：槐月初五 申时。沈清梧打算：[ ] 【练剑】傍晚在山门后练一套新学的剑法。温晚打算：[ ] 【抓药】槐月初五 傍晚 医馆，抓药。</input>
 <output>
-{{"targets": ["shenqingwu"], "date": "4月5日 星期五", "time": "16:30", "location": "山门后", "present_characters": {{"shenqingwu": "石坪旁", "wenwan": "场外"}}, "scene_description": "傍晚的光斜进山谷，山门后陆续传来弟子收功的动静，石坪上只剩几盏灯笼亮着。", "character_locations": {{"shenqingwu": "山门后", "wenwan": "医馆"}}, "new_characters": []}}
+{{"targets": ["shenqingwu"], "date": "槐月初五", "time": "申时", "location": "山门后", "present_characters": {{"shenqingwu": "石坪旁", "wenwan": "场外"}}, "scene_description": "傍晚的光斜进山谷，山门后陆续传来弟子收功的动静，石坪上只剩几盏灯笼亮着。", "character_locations": {{"shenqingwu": "山门后", "wenwan": "医馆"}}, "new_characters": []}}
 </output>
 </example>
 
 <example scene="被观察角色的打算涉及另一角色">
-<input>玩家想旁观：沈清梧。当前时间：10月3日 12:10。沈清梧打算：[ ] 【找苏映雪谈清楚】10月3日 午时 渡口，趁没人的时候问清楚上次的事。苏映雪打算：无。</input>
+<input>玩家想旁观：沈清梧。当前时间：阳月初三 午时。沈清梧打算：[ ] 【找苏映雪谈清楚】阳月初三 午时 渡口，趁没人的时候问清楚上次的事。苏映雪打算：无。</input>
 <output>
-{{"targets": ["shenqingwu", "suyingxue"], "date": "10月3日 星期四", "time": "12:10", "location": "渡口", "present_characters": {{"shenqingwu": "岸边的柳树下", "suyingxue": "渡口另一侧"}}, "scene_description": "午时渡口人渐少了，这处安静下来，只有远处偶尔传来几声船夫的吆喝。", "character_locations": {{"shenqingwu": "渡口", "suyingxue": "渡口"}}, "new_characters": []}}
+{{"targets": ["shenqingwu", "suyingxue"], "date": "阳月初三", "time": "午时", "location": "渡口", "present_characters": {{"shenqingwu": "岸边的柳树下", "suyingxue": "渡口另一侧"}}, "scene_description": "午时渡口人渐少了，这处安静下来，只有远处偶尔传来几声船夫的吆喝。", "character_locations": {{"shenqingwu": "渡口", "suyingxue": "渡口"}}, "new_characters": []}}
 </output>
 </example>
 </examples>
@@ -309,7 +309,7 @@ STATE_UPDATER = r"""<goal>
 {
   "narrative_focus": "1-2 句本轮叙事重心，无明显进展则留空；玩家在 recent_history 中以 ## 姓名 标注时用该名字代替「玩家」",
   "triggered": ["要从 narrator「待触发事件」移除的事件名：本轮已发生、已错过、或冗余重复"],
-  "add_event": ["【角色显示名：事件名】日期/时段 + 地点 + 可观察触发点（角色名前缀供代码匹配触发，不能省）"],
+  "add_event": ["【角色显示名：事件名】日期/时段 + 地点 + 可观察触发点（日期用武侠纪年如「槐月初三」；角色名前缀供代码匹配触发，不能省）"],
   "recent_world_event": "（phase）开头的当前世界事件氛围，维持旧值则留空；场景 / 当前时间 / 角色位置由 narrator 写，不在此输出",
   "triggered_world_events": ["本轮推送的世界事件 name，取自 world_schedule.events[].name；无则空数组"],
   "world_schedule_update": "仅当世界发生 schedule 未覆盖的重大变化（如门派剧变、换环境）时，输出完整合法的新 world_schedule.json 字符串；日常留空"
@@ -326,7 +326,7 @@ characters_status：
 心境：觉得玩家有意思，但还没卸下戒备
 在意的事：那封一直没拆的信，对方还在等她回复
 打算：无
-current_narrator_status：当前时间 4月4日 17:50；待触发事件：- [ ] 【沈清梧：一起去看灯会】4月10日 下午 灯市；最近叙事焦点：两人傍晚并肩走了一段，关系刚开始升温。
+current_narrator_status：当前时间 槐月初四 酉时；待触发事件：- [ ] 【沈清梧：一起去看灯会】槐月初十 未时 灯市；最近叙事焦点：两人傍晚并肩走了一段，关系刚开始升温。
 recent_history：沈清梧和玩家傍晚并肩走了一段路，气氛刚热起来，沈清梧话比平时多了些。
 输出：
 {"narrative_focus":"沈清梧和玩家并肩走后关系升温，但她藏着的事正被外部催逼，暗流浮起","recent_world_event":"","triggered":[],"add_event":["【沈清梧：找上门的信】4月4日傍晚 巷口驿站外。沈清梧的佩剑穗子第三次被风吹动，她借口去买东西躲到驿站外，背过身拆开那封信，信上只写着——『你答应的时候到了』。玩家跟出来正撞见她背对人群、手指捏着信纸，她回头时脸上的紧绷还没来得及收。"],"triggered_world_events":[],"world_schedule_update":""}
@@ -335,12 +335,12 @@ recent_history：沈清梧和玩家傍晚并肩走了一段路，气氛刚热起
 <eg name="world_event_into_current_line">
 输入摘要：
 world_schedule.events 包含 {"month":"5月","time":"第2周","phase":"准备期","name":"武林大会筹备","status":"pending","summary":"武林大会筹备周","event":"各门派开始准备武林大会的事宜"}。
-latest_scene_json date="5月10日 星期一" time="16:20" location="校场边"
+latest_scene_json date="榴月初十" time="申时" location="校场边"
 characters_status：
 【shenqingwu / 沈清梧】
 心境：最近和玩家走得近，想找借口多相处
 在意的事：玩家会不会主动来找她
-current_narrator_status：当前时间 5月10日 16:20；待触发事件：无；最近叙事焦点：玩家和沈清梧这几天关系升温。
+current_narrator_status：当前时间 榴月初十 申时；待触发事件：无；最近叙事焦点：玩家和沈清梧这几天关系升温。
 recent_history：散集后大家陆续往校场走，开始张罗武林大会的事。
 输出：
 {"narrative_focus":"武林大会筹备周开始，沈清梧想借筹备和玩家多待在一起","recent_world_event":"（准备期）校场边支起了擂台和报名处，告示上反复贴着大会须知，三三两两的人在挑自己要报的比试","triggered":[],"add_event":["【沈清梧：约你搭档比试】5月10日傍晚 校场角落。报名快截止，沈清梧拿着名册找到玩家，说『双人比试就差一个搭档，你跟我一组吧』，话说得急，手却已经把名册塞到玩家面前。"],"triggered_world_events":["武林大会筹备"],"world_schedule_update":""}
@@ -353,7 +353,7 @@ characters_status：
 心境：说出口之后有点不安，又有点轻松
 在意的事：玩家会怎么看刚才那番话
 打算：过几天想正式约玩家出去一次
-current_narrator_status：当前时间 4月12日 21:30；待触发事件：- [ ] 【沈清梧：山巅上的约】4月12日 夜 山巅；最近叙事焦点：两人在山巅独处。
+current_narrator_status：当前时间 槐月十二 亥时；待触发事件：- [ ] 【沈清梧：山巅上的约】槐月十二 夜 山巅；最近叙事焦点：两人在山巅独处。
 recent_history：沈清梧在山巅对玩家说了一直藏着的心事，说完后两人都没急着开口，夜里很安静。
 输出：
 {"narrative_focus":"沈清梧在山巅说出藏了很久的真心话，两人第一次有了真正的靠近","recent_world_event":"","triggered":["沈清梧：山巅上的约"],"add_event":[],"triggered_world_events":[],"world_schedule_update":""}
@@ -402,7 +402,7 @@ PROACTIVITY = r"""<goal>
 <examples>
 <eg name="skip_to_evening">
 输入摘要：
-time_gap：从 4月3日 辰时 到 4月3日 傍晚。
+time_gap：从 槐月初三 辰时 到 槐月初三 傍晚。
 characters_status：
 【suyingxue / 苏映雪】
 身份：忘川宫圣女（身份未公开）
@@ -423,7 +423,7 @@ current_scene：玩家回到客栈。
 
 <eg name="skip_to_next_day">
 输入摘要：
-time_gap：从 4月5日 夜里 到 4月6日 清晨。
+time_gap：从 槐月初五 夜里 到 槐月初六 清晨。
 characters_status：
 【wenwan / 温晚】
 身份：温氏医馆医女
