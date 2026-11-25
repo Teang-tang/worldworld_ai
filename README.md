@@ -45,9 +45,14 @@ cp .env.example .env   # 填入 LLM_API_KEY / LLM_MODEL_ID 等
 
 启动 / Start:
 
+- Windows：双击根目录的 `start.bat`，启动后会自动打开浏览器。
+- 命令行 / CLI：
+
 ```bash
-uv run uvicorn server:app
+uv run python -m uvicorn server:app --port 8000
 ```
+
+（用 `python -m uvicorn` 而不是 `uv run uvicorn`，可避开 uv 在含非 ASCII 字符的路径下 `uvicorn.exe` 启动失败的问题。）
 
 然后打开 / Then open: `http://localhost:8000`
 
