@@ -1,0 +1,21 @@
+{
+  "roleplay.response_nonempty_rate": 1.0,
+  "roleplay.status_allowlist_violation_rate": 0.0,
+  "roleplay.memory_draft_violation_rate": 0.0,
+  "roleplay.intent_invariant_violation_rate": 0.0,
+  "roleplay.judge_error_rate": 0.0,
+  "roleplay.speak_for_player_rate": 0.0,
+  "roleplay.ooc_rate": 0.1429,
+  "roleplay.anachronism_rate": 0.0,
+  "roleplay.memory_hallucination_rate": 0.0,
+  "roleplay.memory_use_rate": 1.0,
+  "roleplay.roleplay_score": 4.6857,
+  "roleplay.roleplay_pass_rate": 1.0,
+  "roleplay.persona_score": 4.8571,
+  "roleplay.goal_score": 4.4286,
+  "roleplay.context_score": 5.0,
+  "roleplay.memory_score": 4.4286,
+  "roleplay.initiative_score": 4.7143,
+  "roleplay.latency_seconds": 5.0377,
+  "roleplay.judge_latency_seconds": 5.257
+}

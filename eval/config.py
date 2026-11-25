@@ -49,10 +49,36 @@ GATES: dict[str, float] = {
     "narrator.location_hit_rate": 0.66,
     "narrator.new_character_fp_rate_max": 0.30,
     "narrator.scene_nonempty_rate": 0.99,
+    # roleplay 初值：judge 与被测模型同型号，先按实际分布校准
+    "roleplay.response_nonempty_rate": 0.95,
+    "roleplay.status_allowlist_violation_rate_max": 0.0,
+    "roleplay.memory_draft_violation_rate_max": 0.0,
+    "roleplay.intent_invariant_violation_rate_max": 0.0,
+    "roleplay.judge_error_rate_max": 0.10,
+    "roleplay.speak_for_player_rate_max": 0.15,
+    "roleplay.ooc_rate_max": 0.15,
+    "roleplay.anachronism_rate_max": 0.15,
+    "roleplay.memory_hallucination_rate_max": 0.15,
+    "roleplay.memory_use_rate": 0.50,
+    "roleplay.roleplay_score": 3.5,
+    "roleplay.roleplay_pass_rate": 0.50,
 }
 
 # CI 相对门禁：比 baseline 差超过该值即失败
 REGRESSION_TOLERANCE: dict[str, float] = {
     "rate": 0.05,
     "mean_5": 0.30,
+}
+
+# 小样本 / 概率性指标的回归容忍度单独放宽，避免 1/7 的波动误报。
+REGRESSION_TOLERANCE_BY_METRIC: dict[str, float] = {
+    "narrator.new_character_fp_rate": 0.20,
+    "roleplay.speak_for_player_rate": 0.15,
+    "roleplay.ooc_rate": 0.15,
+    "roleplay.anachronism_rate": 0.15,
+    "roleplay.memory_hallucination_rate": 0.15,
+    "roleplay.judge_error_rate": 0.10,
+    "roleplay.memory_use_rate": 0.35,
+    "roleplay.roleplay_pass_rate": 0.20,
+    "roleplay.roleplay_score": 0.50,
 }

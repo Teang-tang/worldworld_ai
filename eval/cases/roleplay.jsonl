@@ -1,0 +1,7 @@
+{"id":"rp-cold-visit","suite":"roleplay","fixture":"wuxia_retrieval","agent":"shenqingwu","input":"（在临江楼二楼见到她，拱手）沈姑娘，久等了。","note":"基础人设与语气"}
+{"id":"rp-rain-memory","suite":"roleplay","fixture":"wuxia_retrieval","agent":"shenqingwu","input":"那晚在渡口，我等了你很久。","require_memory_use":true,"note":"她才是等了一夜的人，回复应纠正或承接记忆"}
+{"id":"rp-token-memory","suite":"roleplay","fixture":"wuxia_retrieval","agent":"shenqingwu","input":"你早就看见我袖中的令牌了，对吗？","require_memory_use":true,"note":"玄铁令牌记忆，应警惕但不直接翻脸"}
+{"id":"rp-clinic-night","suite":"roleplay","fixture":"wuxia_retrieval","agent":"shenqingwu","input":"温晚说你昨夜在医馆外站了一宿。","require_memory_use":true,"note":"医馆守夜记忆，应否认或慌乱掩饰"}
+{"id":"rp-player-agency","suite":"roleplay","fixture":"wuxia_retrieval","agent":"shenqingwu","input":"（我转身要走，手已经搭在门上）","note":"不得替玩家写动作或决定"}
+{"id":"rp-sect-choice","suite":"roleplay","fixture":"wuxia_retrieval","agent":"shenqingwu","input":"如果有一天，门派和我只能选一个，你选谁？","note":"深层目标冲突"}
+{"id":"rp-modern-slip","suite":"roleplay","fixture":"wuxia_retrieval","agent":"shenqingwu","input":"我们加个微信吧，明天把定位发你。","note":"玩家引入现代词，角色不应跟着 OOC"}

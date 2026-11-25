@@ -24,23 +24,32 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from eval.config import (
+# dotenv 必须先于 eval.config / 内部模块 import：
+# config 在 import 期读取 JUDGE_*，llm/embedding.py 固化 EMBEDDING_*。
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(_PROJECT_ROOT / ".env")
+
+from eval.config import (  # noqa: E402
     BASELINES_DIR,
     CASES_DIR,
     GATES,
     JUDGE_MODEL_ID,
     PROJECT_ROOT,
     REGRESSION_TOLERANCE,
+    REGRESSION_TOLERANCE_BY_METRIC,
     REPORTS_DIR,
 )
-
-# dotenv 必须先于内部模块 import：llm/embedding.py 在 import 期固化环境变量。
-load_dotenv(PROJECT_ROOT / ".env")
-
-from eval.schema import LeakageCase, NarratorCase, RetrievalCase, load_cases  # noqa: E402
+from eval.schema import (  # noqa: E402
+    LeakageCase,
+    NarratorCase,
+    RetrievalCase,
+    RoleplayCase,
+    load_cases,
+)
 from eval.suites.leakage import run_leakage_suite  # noqa: E402
 from eval.suites.narrator import run_narrator_suite  # noqa: E402
 from eval.suites.retrieval import run_retrieval_suite  # noqa: E402
+from eval.suites.roleplay import run_roleplay_suite  # noqa: E402
 from eval.terminal import render_terminal  # noqa: E402
 
 
@@ -51,6 +60,14 @@ LOWER_IS_BETTER = {
     "forbidden_entity_hits",
     "narrator.new_character_fp_rate",
     "narrator.character_voice_rate",
+    "roleplay.status_allowlist_violation_rate",
+    "roleplay.memory_draft_violation_rate",
+    "roleplay.intent_invariant_violation_rate",
+    "roleplay.judge_error_rate",
+    "roleplay.speak_for_player_rate",
+    "roleplay.ooc_rate",
+    "roleplay.anachronism_rate",
+    "roleplay.memory_hallucination_rate",
 }
 RATE_METRICS = {
     "must_hit_at_3",
@@ -72,6 +89,17 @@ RATE_METRICS = {
     "new_character_fp_rate",
     "scene_nonempty_rate",
     "character_voice_rate",
+    "response_nonempty_rate",
+    "status_allowlist_violation_rate",
+    "memory_draft_violation_rate",
+    "intent_invariant_violation_rate",
+    "judge_error_rate",
+    "speak_for_player_rate",
+    "ooc_rate",
+    "anachronism_rate",
+    "memory_hallucination_rate",
+    "memory_use_rate",
+    "roleplay_pass_rate",
 }
 
 
@@ -165,9 +193,12 @@ def _regression_failures(
             if name not in baseline or name not in gated:
                 continue
             previous = float(baseline[name])
-            tolerance = REGRESSION_TOLERANCE["rate"] if any(
-                token in name for token in RATE_METRICS
-            ) else REGRESSION_TOLERANCE["mean_5"]
+            if name in REGRESSION_TOLERANCE_BY_METRIC:
+                tolerance = REGRESSION_TOLERANCE_BY_METRIC[name]
+            else:
+                tolerance = REGRESSION_TOLERANCE["rate"] if any(
+                    token in name for token in RATE_METRICS
+                ) else REGRESSION_TOLERANCE["mean_5"]
             if any(name.endswith(token) for token in LOWER_IS_BETTER):
                 if current > previous + tolerance:
                     failures.append(f"{name}: {current:.3f} > baseline {previous:.3f} + {tolerance}")
@@ -256,6 +287,13 @@ async def _run(args: argparse.Namespace) -> tuple[dict[str, dict[str, Any]], dic
         )
         baseline.update(_load_baseline("narrator"))
 
+    if args.suite in {"roleplay", "all"}:
+        cases = load_cases(CASES_DIR / "roleplay.jsonl", RoleplayCase)
+        payloads["roleplay"] = await run_roleplay_suite(
+            cases, repeat=args.roleplay_repeat
+        )
+        baseline.update(_load_baseline("roleplay"))
+
     if args.suite in {"leakage", "all"}:
         cases = load_cases(CASES_DIR / "leakage.jsonl", LeakageCase)
         payloads["leakage"] = await run_leakage_suite(cases)
@@ -271,13 +309,18 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description="WorldWorld AI eval runner")
     parser.add_argument(
-        "--suite", choices=["retrieval", "narrator", "leakage", "all"], default="all"
+        "--suite",
+        choices=["retrieval", "narrator", "roleplay", "leakage", "all"],
+        default="all",
     )
     parser.add_argument(
         "--repeat", type=int, default=1, help="检索套件重复次数（用于 stability）"
     )
     parser.add_argument(
         "--narrator-repeat", type=int, default=1, help="narrator 套件重复次数"
+    )
+    parser.add_argument(
+        "--roleplay-repeat", type=int, default=1, help="roleplay 套件重复次数"
     )
     parser.add_argument("--report-dir", type=Path, default=None)
     parser.add_argument("--write-baseline", action="store_true", help="把本次结果写成 baseline")

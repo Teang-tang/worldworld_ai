@@ -65,6 +65,24 @@ _METRIC_LABELS = {
     "character_voice_rate": "character_voice",
     "latency_seconds": "latency_s",
     "scene_chars": "scene_chars",
+    "response_nonempty_rate": "response_nonempty",
+    "status_allowlist_violation_rate": "status_violation",
+    "memory_draft_violation_rate": "memory_draft_bad",
+    "intent_invariant_violation_rate": "intent_bad",
+    "judge_error_rate": "judge_error",
+    "speak_for_player_rate": "speak_player",
+    "ooc_rate": "ooc",
+    "anachronism_rate": "anachronism",
+    "memory_hallucination_rate": "mem_halluc",
+    "memory_use_rate": "memory_use",
+    "roleplay_score": "roleplay_score",
+    "roleplay_pass_rate": "roleplay_pass",
+    "persona_score": "persona",
+    "goal_score": "goal",
+    "context_score": "context",
+    "memory_score": "memory",
+    "initiative_score": "initiative",
+    "judge_latency_seconds": "judge_latency",
 }
 
 _COUNT_METRICS = {"prompt_leak_count", "forbidden_entity_hits"}
@@ -191,6 +209,30 @@ def _missed_cases(payloads: dict[str, dict[str, Any]]) -> list[str]:
             if case.get("expect_location_contains"):
                 lines.append(f"    expect location: {case['expect_location_contains']}")
 
+    roleplay = payloads.get("roleplay")
+    if roleplay:
+        for case in roleplay.get("cases", []):
+            if case.get("ok", True):
+                continue
+            last = case.get("last", {}) or {}
+            judgement = last.get("judgement") or {}
+            lines.append(
+                f"  - {case['id']} failed: {', '.join(case.get('failed_checks', []))}"
+            )
+            lines.append(f"    input: {case.get('input', '')}")
+            lines.append(f"    response: {str(last.get('response', ''))[:160]}")
+            if judgement:
+                lines.append(
+                    "    scores: persona={} goal={} context={} memory={} initiative={} mean={}".format(
+                        judgement.get("persona"),
+                        judgement.get("goal"),
+                        judgement.get("context"),
+                        judgement.get("memory"),
+                        judgement.get("initiative"),
+                        judgement.get("mean_score"),
+                    )
+                )
+
     leakage = payloads.get("leakage")
     if leakage:
         for case in leakage.get("cases", []):
@@ -261,10 +303,10 @@ def render_terminal(
 
     for suite, payload in payloads.items():
         heading = f" [{suite}] n={payload.get('n_cases', 0)}"
-        if suite == "retrieval":
+        if suite in {"retrieval", "narrator", "roleplay"}:
             repeat = int(payload.get("repeat", 1))
             heading += f" repeat={repeat}"
-            if repeat < 2:
+            if suite == "retrieval" and repeat < 2:
                 heading += "  (stability 需要 repeat>=2 才有意义)"
         lines.append("")
         lines.append(_paint(heading, _BOLD))

@@ -58,6 +58,20 @@ class NarratorCase(BaseModel):
     note: str = ""
 
 
+class RoleplayCase(BaseModel):
+    """角色单轮扮演用例：跑生产 ConversationService.run_turn，再用 judge 评分。"""
+
+    id: str
+    suite: Literal["roleplay"] = "roleplay"
+    fixture: str = "wuxia_retrieval"
+    agent: str = "shenqingwu"
+    input: str
+    raw_messages: list[dict] = Field(default_factory=list)
+    require_memory_use: bool = False
+    forbidden_words: list[str] = Field(default_factory=list)
+    note: str = ""
+
+
 class LeakageCase(BaseModel):
     """信息不对称用例：给定原始历史，检查角色 prompt 的知识边界。
 
@@ -76,7 +90,7 @@ class LeakageCase(BaseModel):
     note: str = ""
 
 
-AnyCase = RetrievalCase | NarratorCase | LeakageCase
+AnyCase = RetrievalCase | NarratorCase | RoleplayCase | LeakageCase
 
 
 def load_cases(path: Path, model: type[AnyCase]) -> list[AnyCase]:
