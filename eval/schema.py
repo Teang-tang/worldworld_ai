@@ -1,0 +1,78 @@
+"""评测用例的 pydantic 契约与 JSONL 加载。"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class RetrievalCase(BaseModel):
+    """一条检索评测：输入 + qrels。
+
+    must_hit / optional / distractor 使用记忆标题（episode）或 subject
+    （understanding）作为稳定标签，避免依赖 sqlite 自增 rowid。
+    """
+
+    id: str
+    suite: Literal["retrieval"] = "retrieval"
+    fixture: str = "wuxia_retrieval"
+    agent: str
+    source: Literal["episode", "understanding"] = "episode"
+    input: str
+    location: str = ""
+    must_hit: list[str] = Field(min_length=1)
+    optional: list[str] = Field(default_factory=list)
+    distractor: str = ""
+    note: str = ""
+
+    @model_validator(mode="after")
+    def _labels_do_not_overlap(self) -> "RetrievalCase":
+        overlap = set(self.must_hit) & set(self.optional)
+        if overlap:
+            raise ValueError(f"must_hit 与 optional 重复: {sorted(overlap)}")
+        if self.distractor and self.distractor in set(self.must_hit) | set(self.optional):
+            raise ValueError(f"distractor 不能同时是相关项: {self.distractor}")
+        return self
+
+
+class LeakageCase(BaseModel):
+    """信息不对称用例：给定原始历史，检查角色 prompt 的知识边界。
+
+    raw_messages 直接写在用例里，fixture 只提供 soul/status。
+    forbidden 中的任一字符串出现在 prompt 即判泄露；required 用于正例对照。
+    """
+
+    id: str
+    suite: Literal["leakage"] = "leakage"
+    fixture: str = "wuxia_retrieval"
+    agent: str
+    input: str
+    raw_messages: list[dict] = Field(default_factory=list)
+    forbidden: list[str] = Field(min_length=1)
+    required: list[str] = Field(default_factory=list)
+    note: str = ""
+
+
+AnyCase = RetrievalCase | LeakageCase
+
+
+def load_cases(path: Path, model: type[AnyCase]) -> list[AnyCase]:
+    """读取 JSONL 用例；空行与 # 注释行跳过。"""
+    cases: list[AnyCase] = []
+    with path.open("r", encoding="utf-8") as handle:
+        for line_number, raw in enumerate(handle, start=1):
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            try:
+                cases.append(model.model_validate_json(line))
+            except Exception as exc:
+                raise ValueError(f"{path}:{line_number} 用例解析失败: {exc}") from exc
+    return cases
+
+
+def dump_json(payload: object) -> str:
+    return json.dumps(payload, ensure_ascii=False, indent=2, default=str)

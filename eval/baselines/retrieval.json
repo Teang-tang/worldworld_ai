@@ -1,0 +1,8 @@
+{
+  "retrieval.must_hit_at_3": 0.9444,
+  "retrieval.ndcg_at_3": 0.802,
+  "retrieval.mrr_at_3": 0.9444,
+  "retrieval.distractor_rank": 3.463,
+  "retrieval.stability": 0.9815,
+  "retrieval.empty_rate": 0.0
+}

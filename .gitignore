@@ -25,3 +25,7 @@ skills-lock.json
 .pytest_cache/
 pytest-of-*/
 jieba.cache
+
+# 评测产物（eval/baselines 需要入库，reports/临时沙箱不入库）
+eval/reports/
+eval/.sandbox/

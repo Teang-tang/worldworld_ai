@@ -1,0 +1,301 @@
+"""终端评测报告：把聚合结果渲染成带颜色的对齐表格。
+
+不依赖第三方库；Windows 下用 ctypes 开启 ANSI VT，非 TTY（管道/CI 日志）
+时自动退化为纯文本。表头与指标名保持 ASCII，避免中文宽度破坏对齐。
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from typing import Any
+
+from eval.config import GATES
+from repository.config import (
+    AGENT_RUN_MAX_ATTEMPTS,
+    AGENT_RUN_TIMEOUT_SECONDS,
+    AGENT_TEMPERATURE,
+    BM25_RELEVANCE_WEIGHT,
+    CONSOLIDATION_TEMPERATURE,
+    EPISODE_SEARCH_LIMIT,
+    HISTORY_HIGH,
+    HISTORY_LOW,
+    HYBRID_SEARCH_ENABLED,
+    IMPORTANCE_WEIGHT,
+    RECENCY_WEIGHT,
+    RELEVANCE_WEIGHT,
+    STATE_UPDATER_TEMPERATURE,
+    UNDERSTANDING_SEARCH_LIMIT,
+    VECTOR_RELEVANCE_WEIGHT,
+)
+
+_RESET = "\033[0m"
+_BOLD = "\033[1m"
+_DIM = "\033[2m"
+_GREEN = "\033[32m"
+_RED = "\033[31m"
+_YELLOW = "\033[33m"
+_CYAN = "\033[36m"
+
+_COLOR = False
+
+_METRIC_LABELS = {
+    "must_hit_at_3": "MustHit@3",
+    "ndcg_at_3": "nDCG@3",
+    "mrr_at_3": "MRR@3",
+    "distractor_rank": "distractor_rank",
+    "stability": "stability",
+    "empty_rate": "empty_rate",
+    "prompt_leak_count": "prompt_leak_count",
+    "prompt_leak_rate": "prompt_leak_rate",
+    "required_hit_rate": "required_hit_rate",
+    "forbidden_entity_hits": "forbidden_entity_hits",
+}
+
+_COUNT_METRICS = {"prompt_leak_count", "forbidden_entity_hits"}
+
+
+def _enable_windows_vt() -> None:
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.GetStdHandle(-11)
+        mode = ctypes.c_uint32()
+        if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            kernel32.SetConsoleMode(handle, mode.value | 0x0004)
+    except Exception:
+        # 老终端不支持 VT，退化为无颜色输出
+        pass
+
+
+def _paint(text: str, code: str) -> str:
+    return f"{code}{text}{_RESET}" if _COLOR else text
+
+
+def _gate_for(full_name: str) -> tuple[float | None, str]:
+    """返回 (目标值, 比较符)；无门禁返回 (None, '')。"""
+    if full_name in GATES:
+        comparator = "=" if full_name.endswith("prompt_leak_count") else ">="
+        return GATES[full_name], comparator
+    if f"{full_name}_max" in GATES:
+        return GATES[f"{full_name}_max"], "<="
+    return None, ""
+
+
+def _gate_ok(value: float, target: float, comparator: str) -> bool:
+    if comparator == "<=":
+        return value <= target + 1e-12
+    if comparator == "=":
+        return abs(value - target) <= 1e-9
+    return value >= target - 1e-12
+
+
+def _fmt_value(value: Any, metric_name: str) -> str:
+    if metric_name in _COUNT_METRICS:
+        return str(int(round(float(value))))
+    return f"{float(value):.4f}"
+
+
+def _fmt_target(target: float | None, comparator: str, metric_name: str) -> str:
+    if target is None:
+        return "--"
+    if metric_name in _COUNT_METRICS:
+        return f"{comparator}{int(target)}"
+    return f"{comparator}{target:.2f}"
+
+
+def _fmt_ci(data: dict[str, Any]) -> str:
+    if "ci_low" not in data or "ci_high" not in data:
+        return "-"
+    return f"[{float(data['ci_low']):.4f}, {float(data['ci_high']):.4f}]"
+
+
+def _fmt_baseline(value: float | None, metric_name: str) -> str:
+    if value is None:
+        return "--"
+    return _fmt_value(value, metric_name)
+
+
+def _fmt_delta(delta: float | None, metric_name: str) -> str:
+    if delta is None:
+        return "--"
+    if metric_name in _COUNT_METRICS:
+        return f"{delta:+.0f}"
+    return f"{delta:+.4f}"
+
+
+def _params_line() -> str:
+    hybrid = "on" if HYBRID_SEARCH_ENABLED else "off"
+    return (
+        f"temp agent={AGENT_TEMPERATURE} consol={CONSOLIDATION_TEMPERATURE} "
+        f"state={STATE_UPDATER_TEMPERATURE} | history {HISTORY_HIGH}/{HISTORY_LOW} "
+        f"| limits ep={EPISODE_SEARCH_LIMIT} und={UNDERSTANDING_SEARCH_LIMIT} "
+        f"| weights rel={RELEVANCE_WEIGHT} rec={RECENCY_WEIGHT} imp={IMPORTANCE_WEIGHT} "
+        f"\n{'':10}hybrid={hybrid} vec={VECTOR_RELEVANCE_WEIGHT} bm25={BM25_RELEVANCE_WEIGHT} "
+        f"| timeout={AGENT_RUN_TIMEOUT_SECONDS}s attempts={AGENT_RUN_MAX_ATTEMPTS}"
+    )
+
+
+def _missed_cases(payloads: dict[str, dict[str, Any]]) -> list[str]:
+    lines: list[str] = []
+    retrieval = payloads.get("retrieval")
+    if retrieval:
+        for case in retrieval.get("cases", []):
+            if float(case.get("must_hit_at_k", 1.0)) >= 1.0:
+                continue
+            top = " | ".join(case.get("top", [])) or "（空）"
+            lines.append(
+                f"  - {case['id']} [{case.get('source', '')}] \"{case.get('input', '')}\""
+            )
+            lines.append(f"    top3: {top}")
+            lines.append(f"    must: {', '.join(case.get('must_hit', []))}")
+
+    leakage = payloads.get("leakage")
+    if leakage:
+        for case in leakage.get("cases", []):
+            if case.get("prompt_leak"):
+                lines.append(
+                    f"  - {case['id']} [leak] hits: {', '.join(case.get('forbidden_hits', []))}"
+                )
+            if not case.get("required_ok", True):
+                lines.append(
+                    f"  - {case['id']} [missing required] {', '.join(case.get('required_hits', []))}"
+                )
+    return lines
+
+
+def render_terminal(
+    payloads: dict[str, dict[str, Any]],
+    metadata: dict[str, str],
+    baseline: dict[str, float],
+    gate_failures: list[str],
+    regression_failures: list[str],
+    elapsed_seconds: float,
+) -> str:
+    global _COLOR
+    _enable_windows_vt()
+    _COLOR = bool(
+        sys.stdout.isatty()
+        and not os.getenv("NO_COLOR")
+        and os.getenv("TERM", "").lower() != "dumb"
+    )
+
+    lines: list[str] = []
+    rule = "=" * 78
+    thin = "-" * 78
+
+    lines.append(_paint(rule, _BOLD))
+    lines.append(_paint(" WorldWorld AI · Eval CI", _BOLD + _CYAN))
+    lines.append(_paint(rule, _BOLD))
+    lines.append(f" commit     {metadata.get('git_commit', '-')}")
+    lines.append(
+        f" model      {metadata.get('model_id') or '-'}   "
+        f"judge {metadata.get('judge_model_id') or '-'}"
+    )
+    lines.append(
+        f" embedding  {metadata.get('embedding_model') or '-'}   "
+        f"rerank {metadata.get('rerank_model') or '-'}"
+    )
+    lines.append(
+        f" config     {metadata.get('config_sha1') or '-'}   "
+        f"prompts {metadata.get('prompts_sha1') or '-'}"
+    )
+    lines.append(
+        f" started    {metadata.get('created_at', '-')}   "
+        f"elapsed {elapsed_seconds:.1f}s"
+    )
+    lines.append(_paint(thin, _DIM))
+    lines.append(" params")
+    for param_line in _params_line().splitlines():
+        lines.append(f"   {param_line}")
+    lines.append(_paint(thin, _DIM))
+
+    header = (
+        f" {'METRIC':<20}{'VALUE':>10}  {'95% CI':<24}"
+        f"{'TARGET':>10}{'BASELINE':>11}{'DELTA':>11}  {'STATUS':<6}"
+    )
+    failed_metrics: set[str] = set()
+    for failure in [*gate_failures, *regression_failures]:
+        failed_metrics.add(failure.split(":", 1)[0].strip())
+
+    for suite, payload in payloads.items():
+        heading = f" [{suite}] n={payload.get('n_cases', 0)}"
+        if suite == "retrieval":
+            repeat = int(payload.get("repeat", 1))
+            heading += f" repeat={repeat}"
+            if repeat < 2:
+                heading += "  (stability 需要 repeat>=2 才有意义)"
+        lines.append("")
+        lines.append(_paint(heading, _BOLD))
+
+        target_found = False
+        has_gate = False
+        for name, data in payload.get("metrics", {}).items():
+            full_name = f"{suite}.{name}"
+            value = float(data.get("value", 0))
+            target, comparator = _gate_for(full_name)
+            target_text = _fmt_target(target, comparator, name)
+            base_value = baseline.get(full_name)
+            delta = None if base_value is None else value - base_value
+
+            status = "--"
+            status_color = _DIM
+            if target is not None:
+                has_gate = True
+                target_found = True
+                if name == "stability" and suite == "retrieval" and int(payload.get("repeat", 1)) < 2:
+                    status = "N/A"
+                    status_color = _YELLOW
+                elif _gate_ok(value, target, comparator):
+                    status = "PASS"
+                    status_color = _GREEN
+                else:
+                    status = "FAIL"
+                    status_color = _RED
+
+            if full_name in failed_metrics:
+                status = "FAIL"
+                status_color = _RED
+
+            lines.append(
+                f" {_METRIC_LABELS.get(name, name):<20}"
+                f"{_fmt_value(value, name):>10}  {_fmt_ci(data):<24}"
+                f"{target_text:>10}{_fmt_baseline(base_value, name):>11}"
+                f"{_fmt_delta(delta, name):>11}  "
+                + _paint(f"{status:<6}", status_color)
+            )
+        if not has_gate:
+            lines.append(_paint("   (no gate; report-only)", _DIM))
+
+    missed = _missed_cases(payloads)
+    lines.append("")
+    lines.append(_paint(thin, _DIM))
+    if missed:
+        lines.append(_paint(" Missed cases:", _YELLOW))
+        lines.extend(missed)
+    else:
+        lines.append(_paint(" Missed cases: none", _GREEN))
+
+    if gate_failures:
+        lines.append(_paint(" Gate failures:", _RED))
+        lines.extend(f"  - {failure}" for failure in gate_failures)
+    else:
+        lines.append(_paint(" Gate failures: none", _GREEN))
+
+    if regression_failures:
+        lines.append(_paint(" Regressions:", _RED))
+        lines.extend(f"  - {failure}" for failure in regression_failures)
+    else:
+        lines.append(_paint(" Regressions: none", _GREEN))
+
+    failed = bool(gate_failures or regression_failures)
+    verdict = "FAIL" if failed else "PASS"
+    lines.append(_paint(thin, _DIM))
+    lines.append(
+        _paint(f" RESULT: {verdict}", _BOLD + (_RED if failed else _GREEN))
+    )
+    lines.append(_paint(rule, _BOLD))
+    return "\n".join(lines)

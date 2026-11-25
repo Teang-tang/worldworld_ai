@@ -66,6 +66,7 @@ agent-cosplayer/
 │   ├── runtime_prompts.py        # Main dialogue: character / narrator / choices / state_updater
 │   ├── worldgen_prompts.py       # Character incubation
 │   └── opening_intro.txt         # Gameplay intro text (player-facing)
+├── eval/                       # Quality evaluation (retrieval / information asymmetry), separate from tests/
 ├── scripts/                    # Maintenance scripts
 ├── static/                     # Alpine.js + HTML/JS frontend
 ├── tests/                      # pytest tests

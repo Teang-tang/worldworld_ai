@@ -1,0 +1,47 @@
+"""评测集配置：路径、judge 模型、阈值。
+
+阈值分两层：
+- GATES：发布/展示用的绝对目标，跑 baseline 后按实际分布校准。
+- REGRESSION_TOLERANCE：CI 用的相对回退容忍度，与冻结 baseline 比较。
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+EVAL_DIR = PROJECT_ROOT / "eval"
+CASES_DIR = EVAL_DIR / "cases"
+FIXTURES_DIR = EVAL_DIR / "fixtures"
+BASELINES_DIR = EVAL_DIR / "baselines"
+REPORTS_DIR = EVAL_DIR / "reports"
+SANDBOX_DIR = EVAL_DIR / ".sandbox"
+
+# judge 选型：用户指定 deepseek flash。与线上模型同家族/同型号时存在自偏好，
+# 通过隐藏模型身份、强制证据、A/B 随机化与人工校准来压低偏差。
+JUDGE_PROVIDER = os.getenv("EVAL_JUDGE_PROVIDER") or os.getenv("LLM_PROVIDER") or "deepseek"
+JUDGE_MODEL_ID = os.getenv("EVAL_JUDGE_MODEL_ID") or os.getenv("LLM_MODEL_ID") or "deepseek-v4-flash"
+JUDGE_API_URL = os.getenv("EVAL_JUDGE_API_URL") or os.getenv("LLM_API_URL") or ""
+JUDGE_API_KEY = os.getenv("EVAL_JUDGE_API_KEY") or os.getenv("LLM_API_KEY") or ""
+JUDGE_TEMPERATURE = float(os.getenv("EVAL_JUDGE_TEMPERATURE", "0"))
+JUDGE_MAX_ATTEMPTS = 2
+
+# 发布/展示绝对目标（初值，跑 baseline 后校准）
+GATES: dict[str, float] = {
+    "retrieval.must_hit_at_3": 0.85,
+    "retrieval.ndcg_at_3": 0.75,
+    "retrieval.mrr_at_3": 0.80,
+    # Top3 尾部条目会受外部 rerank/BM25 抖动影响；相关项由 MustHit/MRR 管，
+    # 这里只要求整体基本稳定。
+    "retrieval.stability": 0.95,
+    "retrieval.empty_rate_max": 0.05,
+    "leakage.prompt_leak_count": 0,
+    "leakage.required_hit_rate": 1.0,
+}
+
+# CI 相对门禁：比 baseline 差超过该值即失败
+REGRESSION_TOLERANCE: dict[str, float] = {
+    "rate": 0.05,
+    "mean_5": 0.30,
+}

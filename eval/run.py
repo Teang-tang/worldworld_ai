@@ -1,0 +1,287 @@
+"""评测入口。
+
+用法：
+    uv run python -m eval.run --suite retrieval --repeat 1
+    uv run python -m eval.run --suite all --strict
+    uv run python -m eval.run --suite retrieval --write-baseline
+
+报告写入 eval/reports/<timestamp>/，默认不阻塞 CI；加 --strict 才按门禁返回非零。
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from dotenv import load_dotenv
+
+from eval.config import (
+    BASELINES_DIR,
+    CASES_DIR,
+    GATES,
+    JUDGE_MODEL_ID,
+    PROJECT_ROOT,
+    REGRESSION_TOLERANCE,
+    REPORTS_DIR,
+)
+
+# dotenv 必须先于内部模块 import：llm/embedding.py 在 import 期固化环境变量。
+load_dotenv(PROJECT_ROOT / ".env")
+
+from eval.schema import LeakageCase, RetrievalCase, load_cases  # noqa: E402
+from eval.suites.leakage import run_leakage_suite  # noqa: E402
+from eval.suites.retrieval import run_retrieval_suite  # noqa: E402
+from eval.terminal import render_terminal  # noqa: E402
+
+
+LOWER_IS_BETTER = {"empty_rate", "prompt_leak_count", "prompt_leak_rate", "forbidden_entity_hits"}
+RATE_METRICS = {
+    "must_hit_at_3",
+    "ndcg_at_3",
+    "mrr_at_3",
+    "stability",
+    "required_hit_rate",
+    "prompt_leak_rate",
+}
+
+
+def _sha1(path: Path) -> str:
+    if not path.exists():
+        return ""
+    return hashlib.sha1(path.read_bytes()).hexdigest()[:12]
+
+
+def _git_commit() -> str:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        return result.stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def _run_metadata() -> dict[str, str]:
+    prompt_blob = b"".join(
+        path.read_bytes() for path in sorted((PROJECT_ROOT / "prompts").glob("*.py"))
+    )
+    return {
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "git_commit": _git_commit(),
+        "model_id": os.getenv("LLM_MODEL_ID", ""),
+        "judge_model_id": JUDGE_MODEL_ID,
+        "embedding_model": os.getenv("EMBEDDING_MODEL_ID") or os.getenv("EMBEDDING_MODEL", ""),
+        "rerank_model": os.getenv("RERANK_MODEL", ""),
+        "config_sha1": _sha1(PROJECT_ROOT / "config.toml"),
+        "prompts_sha1": hashlib.sha1(prompt_blob).hexdigest()[:12],
+    }
+
+
+def _flatten(suite: str, payload: dict[str, Any]) -> dict[str, float]:
+    return {
+        f"{suite}.{name}": float(data["value"])
+        for name, data in payload.get("metrics", {}).items()
+    }
+
+
+def _gate_failures(payloads: dict[str, dict[str, Any]]) -> list[str]:
+    flat: dict[str, float] = {}
+    for suite, payload in payloads.items():
+        flat.update(_flatten(suite, payload))
+
+    failures: list[str] = []
+    for key, target in GATES.items():
+        if key.endswith("_max"):
+            actual = flat.get(key.removesuffix("_max"))
+            if actual is not None and actual > target:
+                failures.append(f"{key}: {actual:.3f} > {target:.3f}")
+            continue
+        if key.endswith("_count"):
+            actual = flat.get(key)
+            if actual is not None and actual > target:
+                failures.append(f"{key}: {actual} > {target}")
+            continue
+        actual = flat.get(key)
+        if actual is None:
+            continue
+        if actual < target:
+            failures.append(f"{key}: {actual:.3f} < {target:.3f}")
+    return failures
+
+
+def _regression_failures(
+    payloads: dict[str, dict[str, Any]],
+    baseline: dict[str, float],
+) -> list[str]:
+    failures: list[str] = []
+    for suite, payload in payloads.items():
+        for name, current in _flatten(suite, payload).items():
+            if name not in baseline:
+                continue
+            previous = float(baseline[name])
+            tolerance = REGRESSION_TOLERANCE["rate"] if any(
+                token in name for token in RATE_METRICS
+            ) else REGRESSION_TOLERANCE["mean_5"]
+            if any(name.endswith(token) for token in LOWER_IS_BETTER):
+                if current > previous + tolerance:
+                    failures.append(f"{name}: {current:.3f} > baseline {previous:.3f} + {tolerance}")
+            elif current < previous - tolerance:
+                failures.append(f"{name}: {current:.3f} < baseline {previous:.3f} - {tolerance}")
+    return failures
+
+
+def _format_metric(
+    name: str,
+    data: dict[str, Any],
+    target: float | None,
+    comparator: str = "≥",
+) -> str:
+    value = data.get("value", 0)
+    n = data.get("n", 0)
+    ci_low, ci_high = data.get("ci_low"), data.get("ci_high")
+    ci = f" [{ci_low}, {ci_high}]" if ci_low is not None else ""
+    target_text = f" | target {comparator} {target}" if target is not None else ""
+    return f"| `{name}` | {value}{ci} | {n}{target_text} |"
+
+
+def _markdown(payloads: dict[str, dict[str, Any]], metadata: dict[str, str]) -> str:
+    lines = [
+        "# WorldWorld AI Eval",
+        "",
+        f"- commit: `{metadata['git_commit']}`",
+        f"- model: `{metadata['model_id']}` · judge: `{metadata['judge_model_id']}`",
+        f"- embedding: `{metadata['embedding_model']}` · rerank: `{metadata['rerank_model']}`",
+        f"- config: `{metadata['config_sha1']}` · prompts: `{metadata['prompts_sha1']}`",
+        f"- created: {metadata['created_at']}",
+        "",
+    ]
+    for suite, payload in payloads.items():
+        lines.append(f"## {suite} (n={payload.get('n_cases', 0)})")
+        lines.append("")
+        lines.append("| metric | value | n |")
+        lines.append("|---|---|---|")
+        targets: dict[str, tuple[float | None, str]] = {
+            "retrieval.must_hit_at_3": (GATES.get("retrieval.must_hit_at_3"), "≥"),
+            "retrieval.ndcg_at_3": (GATES.get("retrieval.ndcg_at_3"), "≥"),
+            "retrieval.mrr_at_3": (GATES.get("retrieval.mrr_at_3"), "≥"),
+            "retrieval.empty_rate": (GATES.get("retrieval.empty_rate_max"), "≤"),
+            "leakage.prompt_leak_count": (GATES.get("leakage.prompt_leak_count"), "="),
+            "leakage.required_hit_rate": (GATES.get("leakage.required_hit_rate"), "≥"),
+        }
+        for name, data in payload.get("metrics", {}).items():
+            target, comparator = targets.get(f"{suite}.{name}", (None, "≥"))
+            lines.append(_format_metric(name, data, target, comparator))
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _dump_baseline(payloads: dict[str, dict[str, Any]]) -> None:
+    BASELINES_DIR.mkdir(parents=True, exist_ok=True)
+    for suite, payload in payloads.items():
+        flat = _flatten(suite, payload)
+        path = BASELINES_DIR / f"{suite}.json"
+        path.write_text(json.dumps(flat, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _load_baseline(suite: str) -> dict[str, float]:
+    path = BASELINES_DIR / f"{suite}.json"
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {str(key): float(value) for key, value in data.items()}
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return {}
+
+
+async def _run(args: argparse.Namespace) -> tuple[dict[str, dict[str, Any]], dict[str, float]]:
+    payloads: dict[str, dict[str, Any]] = {}
+    baseline: dict[str, float] = {}
+
+    if args.suite in {"retrieval", "all"}:
+        cases = load_cases(CASES_DIR / "retrieval.jsonl", RetrievalCase)
+        payloads["retrieval"] = await run_retrieval_suite(cases, repeat=args.repeat)
+        baseline.update(_load_baseline("retrieval"))
+
+    if args.suite in {"leakage", "all"}:
+        cases = load_cases(CASES_DIR / "leakage.jsonl", LeakageCase)
+        payloads["leakage"] = await run_leakage_suite(cases)
+        baseline.update(_load_baseline("leakage"))
+
+    return payloads, baseline
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+    parser = argparse.ArgumentParser(description="WorldWorld AI eval runner")
+    parser.add_argument("--suite", choices=["retrieval", "leakage", "all"], default="all")
+    parser.add_argument("--repeat", type=int, default=1, help="生成类套件的重复次数")
+    parser.add_argument("--report-dir", type=Path, default=None)
+    parser.add_argument("--write-baseline", action="store_true", help="把本次结果写成 baseline")
+    parser.add_argument("--strict", action="store_true", help="门禁失败时返回非零退出码")
+    args = parser.parse_args()
+
+    started_at = time.perf_counter()
+    payloads, baseline = asyncio.run(_run(args))
+    elapsed = time.perf_counter() - started_at
+    metadata = _run_metadata()
+
+    report_dir = args.report_dir or (
+        REPORTS_DIR / datetime.now().strftime("%Y%m%d-%H%M%S")
+    )
+    report_dir.mkdir(parents=True, exist_ok=True)
+    (report_dir / "result.json").write_text(
+        json.dumps(
+            {"run": metadata, "suites": payloads},
+            ensure_ascii=False,
+            indent=2,
+            default=str,
+        ),
+        encoding="utf-8",
+    )
+    (report_dir / "summary.md").write_text(_markdown(payloads, metadata), encoding="utf-8")
+
+    if args.write_baseline:
+        _dump_baseline(payloads)
+
+    gate_failures = _gate_failures(payloads)
+    regression_failures = _regression_failures(payloads, baseline) if baseline else []
+
+    print(
+        render_terminal(
+            payloads,
+            metadata,
+            baseline,
+            gate_failures,
+            regression_failures,
+            elapsed,
+        )
+    )
+    print(f" report: {report_dir}")
+    if args.write_baseline:
+        print(f" baseline: {BASELINES_DIR}")
+
+    if args.strict and (gate_failures or regression_failures):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

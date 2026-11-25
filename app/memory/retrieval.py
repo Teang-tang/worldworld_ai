@@ -312,14 +312,15 @@ def _format_retrieved_understanding(item: dict[str, Any]) -> str:
     return content
 
 
-def search_memories(
+def retrieve_episodes(
     agent_name: str,
     query: str,
     qvec: list[float] | None = None,
     *,
     bm25_query: str | None = None,
-) -> str:
-    """执行完整检索 pipeline 并格式化记忆块。
+    record_recall: bool = True,
+) -> list[dict[str, Any]]:
+    """执行完整检索 pipeline，返回排好序的原始条目。
 
     pipeline 顺序：
     1. embed query → vector 候选（固定 VECTOR_CANDIDATE_LIMIT 条）
@@ -328,11 +329,13 @@ def search_memories(
     3. rerank（可选）: 用 rerank API 分替换 relevance，min-max 归一化到 [0,1]
     4. score: 叠加游戏内时间衰减与 EpisodeMemory 重要度，计算最终 score 并截取 EPISODE_SEARCH_LIMIT 条
     5. 更新命中条目的 last_recalled_at（DB）
+
+    record_recall=False 时不写 last_recalled_at，供需要可重复结果的评测使用。
     """
     if not query or not query.strip():
-        return "（无相关记忆）"
+        return []
     if not Path(DB_PATH).exists():
-        return "（无相关记忆）"
+        return []
 
     # Step 1: 计算查询向量
     try:
@@ -340,14 +343,15 @@ def search_memories(
             qvec = embed_sync([query])[0]
     except Exception as e:
         memory_logger.error("[Retrieval] 查询嵌入失败: agent=%s, error=%s", agent_name, e)
-        return "（无相关记忆）"
+        return []
 
     conn: sqlite3.Connection | None = None
+    ranked: list[dict[str, Any]] = []
     try:
         conn = sqlite3.connect(DB_PATH)
         VectorStore._load_sqlite_vec_sync(conn)
         if not _sync_tables_exist(conn, {"EpisodeMemory", "EpisodeMemory_vec"}):
-            return "（无相关记忆）"
+            return []
 
         # Step 2: 拉取候选，hybrid 时合并 BM25；否则纯向量
         vec_rows = vector_store.get_vector_candidates(conn, agent_name, qvec, VECTOR_CANDIDATE_LIMIT)
@@ -372,9 +376,9 @@ def search_memories(
         current_game_date = _load_current_game_date()
         ranked = apply_recency(candidates, current_game_date)[:EPISODE_SEARCH_LIMIT]
 
-        # Step 5: 更新命中条目的 last_recalled_at
+        # Step 5: 更新命中条目的 last_recalled_at（评测可关闭以保持可重复）
         recalled_ids = [r["id"] for r in ranked if r["id"]]
-        if recalled_ids and current_game_date:
+        if record_recall and recalled_ids and current_game_date:
             try:
                 vector_store.update_recall_timestamps(conn, recalled_ids, current_game_date)
                 conn.commit()
@@ -399,30 +403,43 @@ def search_memories(
 
     except Exception as e:
         memory_logger.error("[Retrieval] 检索失败: agent=%s, error=%s", agent_name, e)
-        return "（无相关记忆）"
+        return []
     finally:
         if conn is not None:
             conn.close()
 
-    memories = [formatted for r in ranked if (formatted := _format_retrieved_memory(r))]
-    return "\n\n---\n\n".join(memories) if memories else "（无相关记忆）"
+    return ranked
 
 
-def search_understandings(
+def search_memories(
     agent_name: str,
     query: str,
     qvec: list[float] | None = None,
     *,
     bm25_query: str | None = None,
 ) -> str:
-    """检索角色长期判断，返回格式化文本。
+    """执行完整检索 pipeline 并格式化为 prompt 可读的记忆块。"""
+    ranked = retrieve_episodes(agent_name, query, qvec, bm25_query=bm25_query)
+    memories = [formatted for r in ranked if (formatted := _format_retrieved_memory(r))]
+    return "\n\n---\n\n".join(memories) if memories else "（无相关记忆）"
+
+
+def retrieve_understandings(
+    agent_name: str,
+    query: str,
+    qvec: list[float] | None = None,
+    *,
+    bm25_query: str | None = None,
+) -> list[dict[str, Any]]:
+    """检索角色长期判断，返回排好序的原始条目。
 
     Understanding 不做 recency 排序，也不更新 recall 状态；只按相关性取前若干条。
+    单独拆出原始结果供评测复用，search_understandings 只负责格式化。
     """
     if not query or not query.strip():
-        return ""
+        return []
     if not Path(DB_PATH).exists():
-        return ""
+        return []
 
     try:
         if qvec is None:
@@ -433,14 +450,15 @@ def search_understandings(
             agent_name,
             e,
         )
-        return ""
+        return []
 
     conn: sqlite3.Connection | None = None
+    top: list[dict[str, Any]] = []
     try:
         conn = sqlite3.connect(DB_PATH)
         VectorStore._load_sqlite_vec_sync(conn)
         if not _sync_tables_exist(conn, {"Understanding", "Understanding_vec"}):
-            return ""
+            return []
 
         vec_rows = vector_store.get_understanding_vector_candidates(
             conn, agent_name, qvec, VECTOR_CANDIDATE_LIMIT
@@ -512,11 +530,23 @@ def search_understandings(
             agent_name,
             e,
         )
-        return ""
+        return []
     finally:
         if conn is not None:
             conn.close()
 
+    return top
+
+
+def search_understandings(
+    agent_name: str,
+    query: str,
+    qvec: list[float] | None = None,
+    *,
+    bm25_query: str | None = None,
+) -> str:
+    """检索角色长期判断，返回格式化文本。"""
+    top = retrieve_understandings(agent_name, query, qvec, bm25_query=bm25_query)
     parts = [
         formatted for item in top if (formatted := _format_retrieved_understanding(item))
     ]

@@ -1,0 +1,6 @@
+{
+  "leakage.prompt_leak_count": 0.0,
+  "leakage.prompt_leak_rate": 0.0,
+  "leakage.required_hit_rate": 1.0,
+  "leakage.forbidden_entity_hits": 0.0
+}
