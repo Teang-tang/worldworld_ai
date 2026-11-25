@@ -38,6 +38,17 @@ GATES: dict[str, float] = {
     "retrieval.empty_rate_max": 0.05,
     "leakage.prompt_leak_count": 0,
     "leakage.required_hit_rate": 1.0,
+    # narrator 初值：小样本 + 真实模型，先按实际分布校准
+    "narrator.schema_valid_rate": 0.95,
+    "narrator.route_valid_rate": 0.90,
+    "narrator.target_valid_rate": 0.99,
+    "narrator.target_recall": 0.75,
+    "narrator.date_format_rate": 0.95,
+    "narrator.date_monotonic_rate": 0.99,
+    "narrator.time_monotonic_rate": 0.99,
+    "narrator.location_hit_rate": 0.66,
+    "narrator.new_character_fp_rate_max": 0.30,
+    "narrator.scene_nonempty_rate": 0.99,
 }
 
 # CI 相对门禁：比 baseline 差超过该值即失败

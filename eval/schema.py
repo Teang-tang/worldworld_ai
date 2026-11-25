@@ -38,6 +38,26 @@ class RetrievalCase(BaseModel):
         return self
 
 
+class NarratorCase(BaseModel):
+    """Narrator 路由/结构化输出用例。
+
+    raw_messages 为空时只带 status + 当前输入，足以测路由与字段约束。
+    expect_targets 用角色目录 id（如 shenqingwu），不是显示名。
+    """
+
+    id: str
+    suite: Literal["narrator"] = "narrator"
+    fixture: str = "wuxia_retrieval"
+    input: str
+    raw_messages: list[dict] = Field(default_factory=list)
+    expect_targets: list[str] = Field(default_factory=list)
+    expect_location_contains: str = ""
+    forbid_new_characters: bool = False
+    expect_date_forward: bool = False
+    expect_time_forward: bool = False
+    note: str = ""
+
+
 class LeakageCase(BaseModel):
     """信息不对称用例：给定原始历史，检查角色 prompt 的知识边界。
 
@@ -56,7 +76,7 @@ class LeakageCase(BaseModel):
     note: str = ""
 
 
-AnyCase = RetrievalCase | LeakageCase
+AnyCase = RetrievalCase | NarratorCase | LeakageCase
 
 
 def load_cases(path: Path, model: type[AnyCase]) -> list[AnyCase]:

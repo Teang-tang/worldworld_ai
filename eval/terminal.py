@@ -50,6 +50,21 @@ _METRIC_LABELS = {
     "prompt_leak_rate": "prompt_leak_rate",
     "required_hit_rate": "required_hit_rate",
     "forbidden_entity_hits": "forbidden_entity_hits",
+    "schema_valid_rate": "schema_valid",
+    "route_valid_rate": "route_valid",
+    "target_valid_rate": "target_valid",
+    "target_recall": "target_recall",
+    "date_format_rate": "date_format",
+    "date_monotonic_rate": "date_monotonic",
+    "time_monotonic_rate": "time_monotonic",
+    "location_hit_rate": "location_hit",
+    "date_forward_rate": "date_forward",
+    "time_forward_rate": "time_forward",
+    "new_character_fp_rate": "new_char_fp",
+    "scene_nonempty_rate": "scene_nonempty",
+    "character_voice_rate": "character_voice",
+    "latency_seconds": "latency_s",
+    "scene_chars": "scene_chars",
 }
 
 _COUNT_METRICS = {"prompt_leak_count", "forbidden_entity_hits"}
@@ -152,6 +167,29 @@ def _missed_cases(payloads: dict[str, dict[str, Any]]) -> list[str]:
             )
             lines.append(f"    top3: {top}")
             lines.append(f"    must: {', '.join(case.get('must_hit', []))}")
+
+    narrator = payloads.get("narrator")
+    if narrator:
+        for case in narrator.get("cases", []):
+            if case.get("ok", True):
+                continue
+            last = case.get("last", {}) or {}
+            lines.append(
+                f"  - {case['id']} failed: {', '.join(case.get('failed_checks', []))}"
+            )
+            lines.append(f"    input: {case.get('input', '')}")
+            lines.append(
+                "    got: targets={} location={} date={} time={}".format(
+                    last.get("targets", []),
+                    last.get("location", ""),
+                    last.get("date", ""),
+                    last.get("time", ""),
+                )
+            )
+            if case.get("expect_targets"):
+                lines.append(f"    expect targets: {', '.join(case['expect_targets'])}")
+            if case.get("expect_location_contains"):
+                lines.append(f"    expect location: {case['expect_location_contains']}")
 
     leakage = payloads.get("leakage")
     if leakage:

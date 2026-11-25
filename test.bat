@@ -26,7 +26,7 @@ if not exist "%PY%" (
 
 echo.
 echo [1/1] Quality eval ...
-"%PY%" -m eval.run --suite all --strict --repeat 3
+"%PY%" -m eval.run --suite all --strict --repeat 3 --narrator-repeat 1
 set "CODE=%ERRORLEVEL%"
 
 echo.

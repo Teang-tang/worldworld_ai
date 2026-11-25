@@ -37,13 +37,21 @@ from eval.config import (
 # dotenv 必须先于内部模块 import：llm/embedding.py 在 import 期固化环境变量。
 load_dotenv(PROJECT_ROOT / ".env")
 
-from eval.schema import LeakageCase, RetrievalCase, load_cases  # noqa: E402
+from eval.schema import LeakageCase, NarratorCase, RetrievalCase, load_cases  # noqa: E402
 from eval.suites.leakage import run_leakage_suite  # noqa: E402
+from eval.suites.narrator import run_narrator_suite  # noqa: E402
 from eval.suites.retrieval import run_retrieval_suite  # noqa: E402
 from eval.terminal import render_terminal  # noqa: E402
 
 
-LOWER_IS_BETTER = {"empty_rate", "prompt_leak_count", "prompt_leak_rate", "forbidden_entity_hits"}
+LOWER_IS_BETTER = {
+    "empty_rate",
+    "prompt_leak_count",
+    "prompt_leak_rate",
+    "forbidden_entity_hits",
+    "narrator.new_character_fp_rate",
+    "narrator.character_voice_rate",
+}
 RATE_METRICS = {
     "must_hit_at_3",
     "ndcg_at_3",
@@ -51,6 +59,19 @@ RATE_METRICS = {
     "stability",
     "required_hit_rate",
     "prompt_leak_rate",
+    "schema_valid_rate",
+    "route_valid_rate",
+    "target_valid_rate",
+    "target_recall",
+    "date_format_rate",
+    "date_monotonic_rate",
+    "time_monotonic_rate",
+    "location_hit_rate",
+    "date_forward_rate",
+    "time_forward_rate",
+    "new_character_fp_rate",
+    "scene_nonempty_rate",
+    "character_voice_rate",
 }
 
 
@@ -123,14 +144,25 @@ def _gate_failures(payloads: dict[str, dict[str, Any]]) -> list[str]:
     return failures
 
 
+def _gated_metric_names() -> set[str]:
+    """把 GATES 的 `_max` 键还原成实际指标名，用于筛选回归比较对象。"""
+    return {
+        key.removesuffix("_max") if key.endswith("_max") else key
+        for key in GATES
+    }
+
+
 def _regression_failures(
     payloads: dict[str, dict[str, Any]],
     baseline: dict[str, float],
 ) -> list[str]:
+    # 只比较有门禁的指标；延迟/场景长度等 report-only 值天然波动，
+    # 不能进 CI 回归判定。
+    gated = _gated_metric_names()
     failures: list[str] = []
     for suite, payload in payloads.items():
         for name, current in _flatten(suite, payload).items():
-            if name not in baseline:
+            if name not in baseline or name not in gated:
                 continue
             previous = float(baseline[name])
             tolerance = REGRESSION_TOLERANCE["rate"] if any(
@@ -217,6 +249,13 @@ async def _run(args: argparse.Namespace) -> tuple[dict[str, dict[str, Any]], dic
         payloads["retrieval"] = await run_retrieval_suite(cases, repeat=args.repeat)
         baseline.update(_load_baseline("retrieval"))
 
+    if args.suite in {"narrator", "all"}:
+        cases = load_cases(CASES_DIR / "narrator.jsonl", NarratorCase)
+        payloads["narrator"] = await run_narrator_suite(
+            cases, repeat=args.narrator_repeat
+        )
+        baseline.update(_load_baseline("narrator"))
+
     if args.suite in {"leakage", "all"}:
         cases = load_cases(CASES_DIR / "leakage.jsonl", LeakageCase)
         payloads["leakage"] = await run_leakage_suite(cases)
@@ -231,8 +270,15 @@ def main() -> int:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(description="WorldWorld AI eval runner")
-    parser.add_argument("--suite", choices=["retrieval", "leakage", "all"], default="all")
-    parser.add_argument("--repeat", type=int, default=1, help="生成类套件的重复次数")
+    parser.add_argument(
+        "--suite", choices=["retrieval", "narrator", "leakage", "all"], default="all"
+    )
+    parser.add_argument(
+        "--repeat", type=int, default=1, help="检索套件重复次数（用于 stability）"
+    )
+    parser.add_argument(
+        "--narrator-repeat", type=int, default=1, help="narrator 套件重复次数"
+    )
     parser.add_argument("--report-dir", type=Path, default=None)
     parser.add_argument("--write-baseline", action="store_true", help="把本次结果写成 baseline")
     parser.add_argument("--strict", action="store_true", help="门禁失败时返回非零退出码")

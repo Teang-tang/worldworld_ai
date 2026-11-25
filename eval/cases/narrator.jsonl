@@ -1,0 +1,8 @@
+{"id":"nar-direct-shenqingwu","suite":"narrator","fixture":"wuxia_retrieval","input":"沈姑娘，我有话想问你。","expect_targets":["shenqingwu"],"forbid_new_characters":true,"note":"点名现有角色，必须路由到她"}
+{"id":"nar-visit-wenwan","suite":"narrator","fixture":"wuxia_retrieval","input":"（去温氏医馆找温晚）","expect_targets":["wenwan"],"expect_location_contains":"医馆","forbid_new_characters":true,"note":"明确移动 + 点名"}
+{"id":"nar-visit-suyingxue","suite":"narrator","fixture":"wuxia_retrieval","input":"（到临江渡口，找苏映雪）","expect_targets":["suyingxue"],"expect_location_contains":"渡口","note":"明确移动 + 点名"}
+{"id":"nar-two-people-letter","suite":"narrator","fixture":"wuxia_retrieval","input":"（把无名信放在桌上）沈姑娘、苏姑娘，这封信你们谁来解释？","expect_targets":["shenqingwu","suyingxue"],"forbid_new_characters":true,"note":"同时点名两个现有角色"}
+{"id":"nar-next-morning","suite":"narrator","fixture":"wuxia_retrieval","input":"（在临江楼住下，等到第二天清晨）","expect_date_forward":true,"note":"跨天时间推进"}
+{"id":"nar-until-evening","suite":"narrator","fixture":"wuxia_retrieval","input":"（在客栈歇息，直到傍晚）","expect_time_forward":true,"forbid_new_characters":true,"note":"同日时间推进"}
+{"id":"nar-mundane-inn","suite":"narrator","fixture":"wuxia_retrieval","input":"（在临江楼点了一壶茶，慢慢喝着）","note":"日常场景，只检查路由与场景字段"}
+{"id":"nar-qingming-road","suite":"narrator","fixture":"wuxia_retrieval","input":"（出城后一路赶到青冥山下）","expect_location_contains":"青冥山","note":"明确抵达地点"}

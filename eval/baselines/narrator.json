@@ -1,0 +1,17 @@
+{
+  "narrator.schema_valid_rate": 1.0,
+  "narrator.route_valid_rate": 1.0,
+  "narrator.target_valid_rate": 1.0,
+  "narrator.target_recall": 1.0,
+  "narrator.date_format_rate": 1.0,
+  "narrator.date_monotonic_rate": 1.0,
+  "narrator.time_monotonic_rate": 1.0,
+  "narrator.location_hit_rate": 1.0,
+  "narrator.date_forward_rate": 1.0,
+  "narrator.time_forward_rate": 1.0,
+  "narrator.new_character_fp_rate": 0.25,
+  "narrator.scene_nonempty_rate": 1.0,
+  "narrator.character_voice_rate": 0.0,
+  "narrator.latency_seconds": 6.4848,
+  "narrator.scene_chars": 98.25
+}
