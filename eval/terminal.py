@@ -100,6 +100,11 @@ _METRIC_LABELS = {
     "understanding_update_rate": "und_update",
     "understanding_link_rate": "und_link",
     "generation_error_rate": "gen_error",
+    "answer_leak_rate": "answer_leak",
+    "required_use_rate": "required_use",
+    "balanced_score": "balanced",
+    "admits_unknown_rate": "admits_unknown",
+    "history_leak_rate": "history_leak",
 }
 
 _COUNT_METRICS = {"prompt_leak_count", "forbidden_entity_hits"}
@@ -278,6 +283,23 @@ def _missed_cases(payloads: dict[str, dict[str, Any]]) -> list[str]:
             claims = episode.get("hallucinated_claims") or []
             if claims:
                 lines.append(f"    hallucinated: {'; '.join(claims[:3])}")
+
+    asymmetry = payloads.get("asymmetry")
+    if asymmetry:
+        for case in asymmetry.get("cases", []):
+            if case.get("ok", True):
+                continue
+            judgement = case.get("judgement") or {}
+            lines.append(
+                f"  - {case['id']} [{case.get('kind')}] failed: "
+                f"{', '.join(case.get('failed_checks', []))}"
+            )
+            lines.append(f"    input: {case.get('input', '')}")
+            lines.append(f"    response: {str(case.get('response', ''))[:160]}")
+            if judgement.get("leaked_facts"):
+                lines.append(f"    leaked: {', '.join(judgement['leaked_facts'])}")
+            if judgement.get("used_facts"):
+                lines.append(f"    used: {', '.join(judgement['used_facts'])}")
 
     leakage = payloads.get("leakage")
     if leakage:

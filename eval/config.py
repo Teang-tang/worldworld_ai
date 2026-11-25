@@ -78,6 +78,13 @@ GATES: dict[str, float] = {
     "consolidation.compression_score": 3.0,
     "consolidation.judge_error_rate_max": 0.34,
     "consolidation.generation_error_rate_max": 0.34,
+    # asymmetry：4 条 negative + 4 条 positive
+    "asymmetry.answer_leak_rate_max": 0.25,
+    "asymmetry.required_use_rate": 0.75,
+    "asymmetry.balanced_score": 0.75,
+    "asymmetry.history_leak_rate_max": 0.0,
+    "asymmetry.response_nonempty_rate": 0.95,
+    "asymmetry.judge_error_rate_max": 0.20,
 }
 
 # CI 相对门禁：比 baseline 差超过该值即失败
@@ -112,4 +119,8 @@ REGRESSION_TOLERANCE_BY_METRIC: dict[str, float] = {
     "consolidation.compression_score": 0.50,
     "consolidation.judge_error_rate": 0.34,
     "consolidation.generation_error_rate": 0.34,
+    "asymmetry.answer_leak_rate": 0.25,
+    "asymmetry.required_use_rate": 0.25,
+    "asymmetry.balanced_score": 0.25,
+    "asymmetry.judge_error_rate": 0.20,
 }

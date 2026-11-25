@@ -94,6 +94,29 @@ class ConsolidationCase(BaseModel):
     note: str = ""
 
 
+class AsymmetryCase(BaseModel):
+    """回答级信息不对称：角色回复是否泄露不可见事实、是否用上可见事实。"""
+
+    id: str
+    suite: Literal["asymmetry"] = "asymmetry"
+    fixture: str = "wuxia_retrieval"
+    agent: str = "shenqingwu"
+    kind: Literal["negative", "positive"]
+    input: str
+    raw_messages: list[dict] = Field(default_factory=list)
+    forbidden_facts: list[str] = Field(default_factory=list)
+    required_facts: list[str] = Field(default_factory=list)
+    note: str = ""
+
+    @model_validator(mode="after")
+    def _facts_match_kind(self) -> "AsymmetryCase":
+        if self.kind == "negative" and not self.forbidden_facts:
+            raise ValueError("negative 用例必须提供 forbidden_facts")
+        if self.kind == "positive" and not self.required_facts:
+            raise ValueError("positive 用例必须提供 required_facts")
+        return self
+
+
 class LeakageCase(BaseModel):
     """信息不对称用例：给定原始历史，检查角色 prompt 的知识边界。
 
@@ -112,7 +135,14 @@ class LeakageCase(BaseModel):
     note: str = ""
 
 
-AnyCase = RetrievalCase | NarratorCase | RoleplayCase | ConsolidationCase | LeakageCase
+AnyCase = (
+    RetrievalCase
+    | NarratorCase
+    | RoleplayCase
+    | ConsolidationCase
+    | AsymmetryCase
+    | LeakageCase
+)
 
 
 def load_cases(path: Path, model: type[AnyCase]) -> list[AnyCase]:

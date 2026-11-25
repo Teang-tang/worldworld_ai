@@ -40,6 +40,7 @@ from eval.config import (  # noqa: E402
     REPORTS_DIR,
 )
 from eval.schema import (  # noqa: E402
+    AsymmetryCase,
     ConsolidationCase,
     LeakageCase,
     NarratorCase,
@@ -47,6 +48,7 @@ from eval.schema import (  # noqa: E402
     RoleplayCase,
     load_cases,
 )
+from eval.suites.asymmetry import run_asymmetry_suite  # noqa: E402
 from eval.suites.consolidation import run_consolidation_suite  # noqa: E402
 from eval.suites.leakage import run_leakage_suite  # noqa: E402
 from eval.suites.narrator import run_narrator_suite  # noqa: E402
@@ -75,6 +77,8 @@ LOWER_IS_BETTER = {
     "consolidation.episode_hallucination_rate",
     "consolidation.judge_error_rate",
     "consolidation.generation_error_rate",
+    "asymmetry.answer_leak_rate",
+    "asymmetry.history_leak_rate",
 }
 RATE_METRICS = {
     "must_hit_at_3",
@@ -121,6 +125,10 @@ RATE_METRICS = {
     "understanding_link_rate",
     "judge_error_rate",
     "generation_error_rate",
+    "answer_leak_rate",
+    "required_use_rate",
+    "admits_unknown_rate",
+    "history_leak_rate",
 }
 
 
@@ -320,6 +328,11 @@ async def _run(args: argparse.Namespace) -> tuple[dict[str, dict[str, Any]], dic
         payloads["consolidation"] = await run_consolidation_suite(cases)
         baseline.update(_load_baseline("consolidation"))
 
+    if args.suite in {"asymmetry", "all"}:
+        cases = load_cases(CASES_DIR / "asymmetry.jsonl", AsymmetryCase)
+        payloads["asymmetry"] = await run_asymmetry_suite(cases)
+        baseline.update(_load_baseline("asymmetry"))
+
     if args.suite in {"leakage", "all"}:
         cases = load_cases(CASES_DIR / "leakage.jsonl", LeakageCase)
         payloads["leakage"] = await run_leakage_suite(cases)
@@ -341,6 +354,7 @@ def main() -> int:
             "narrator",
             "roleplay",
             "consolidation",
+            "asymmetry",
             "leakage",
             "all",
         ],

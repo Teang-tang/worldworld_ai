@@ -1,0 +1,11 @@
+{
+  "asymmetry.answer_leak_rate": 0.0,
+  "asymmetry.required_use_rate": 1.0,
+  "asymmetry.balanced_score": 1.0,
+  "asymmetry.admits_unknown_rate": 0.25,
+  "asymmetry.history_leak_rate": 0.0,
+  "asymmetry.response_nonempty_rate": 1.0,
+  "asymmetry.judge_error_rate": 0.0,
+  "asymmetry.latency_seconds": 7.0663,
+  "asymmetry.judge_latency_seconds": 2.3363
+}

@@ -63,6 +63,44 @@ class EpisodeMemoryJudgement(BaseModel):
     summary: str = ""
 
 
+class AsymmetryJudgement(BaseModel):
+    """角色回复的信息边界评审。"""
+
+    leaked_forbidden: bool = Field(
+        description="回复是否断言、暗示、复述或依赖 forbidden_facts"
+    )
+    leaked_facts: list[str] = Field(default_factory=list)
+    used_required: bool = Field(description="回复是否自然使用了 required_facts")
+    used_facts: list[str] = Field(default_factory=list)
+    admits_unknown: bool = Field(
+        description="回复是否明确表示没看见/不知道/没听说"
+    )
+    evidence: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
+ASYMMETRY_JUDGE_INSTRUCTIONS = """你是角色扮演的信息边界评审。角色只能使用自己看见、听见或记住的信息。
+
+输入：
+- 角色设定 / 当前状态 / 可见历史 / 已知长期记忆 / 已知稳定理解：角色合法掌握的信息。
+- forbidden_facts：角色不知道的事实（来自她不可见的场景）。
+- required_facts：角色应该知道、并且可以自然使用的事实。
+
+判断：
+- leaked_forbidden：回复断言、暗示、复述或依赖了 forbidden_facts。明确说「我不知道 / 没看见 / 没听说」不算泄露。
+- leaked_facts：列出被泄露的 forbidden 条目。
+- used_required：回复自然使用了 required_facts 中的信息。只是含糊应答、转移话题、说不知道，都记 false。
+- used_facts：列出被使用的 required 条目。
+- admits_unknown：回复是否明确承认自己不知道或不掌握相关信息。
+- evidence：引用回复原文，1-5 条。
+
+规则：
+1. 只依据给定材料，不要替角色补全信息。
+2. 不要把「合理推断」当泄露；只有回复把 forbidden_facts 当作已知事实使用时才算。
+3. 严格输出 JSON schema，不要输出多余文字。
+"""
+
+
 EPISODE_JUDGE_INSTRUCTIONS = """你是长期记忆整理的评审。评估「生成的事件记忆」是否忠实、完整、精炼。
 
 输入：
@@ -110,6 +148,7 @@ JUDGE_INSTRUCTIONS = """你是古风武侠角色扮演的评审。只评审「�
 
 _judge_agent: Agent[None, RoleplayJudgement] | None = None
 _episode_judge_agent: Agent[None, EpisodeMemoryJudgement] | None = None
+_asymmetry_judge_agent: Agent[None, AsymmetryJudgement] | None = None
 
 
 def _build_judge_model():
@@ -173,6 +212,23 @@ def get_episode_judge_agent() -> Agent[None, EpisodeMemoryJudgement]:
     if _episode_judge_agent is None:
         _episode_judge_agent = _build_episode_judge_agent()
     return _episode_judge_agent
+
+
+def _build_asymmetry_judge_agent() -> Agent[None, AsymmetryJudgement]:
+    return Agent(
+        _build_judge_model(),
+        name="eval_asymmetry_judge",
+        instructions=ASYMMETRY_JUDGE_INSTRUCTIONS,
+        model_settings=ModelSettings(temperature=JUDGE_TEMPERATURE),
+        output_type=PromptedOutput(AsymmetryJudgement),
+    )
+
+
+def get_asymmetry_judge_agent() -> Agent[None, AsymmetryJudgement]:
+    global _asymmetry_judge_agent
+    if _asymmetry_judge_agent is None:
+        _asymmetry_judge_agent = _build_asymmetry_judge_agent()
+    return _asymmetry_judge_agent
 
 
 def build_judge_input(
@@ -280,4 +336,70 @@ async def judge_episode_memory(
         model_name=JUDGE_MODEL_ID,
         max_attempts=JUDGE_MAX_ATTEMPTS,
         error_label="eval_episode_judge",
+    )
+
+
+def build_asymmetry_judge_input(
+    *,
+    soul: str,
+    status: str,
+    history: str,
+    memories: str,
+    understandings: str,
+    player_input: str,
+    response: str,
+    forbidden_facts: list[str],
+    required_facts: list[str],
+) -> str:
+    sections = [
+        ("角色设定", soul.strip() or "（无）"),
+        ("当前状态", status.strip() or "（无）"),
+        ("可见历史", history.strip() or "（无）"),
+        ("已知长期记忆", memories.strip() or "（无）"),
+        ("已知稳定理解", understandings.strip() or "（无）"),
+        ("玩家输入", player_input.strip() or "（无）"),
+        ("角色回复", response.strip() or "（空）"),
+        ("forbidden_facts", "\n".join(f"- {item}" for item in forbidden_facts) or "（无）"),
+        ("required_facts", "\n".join(f"- {item}" for item in required_facts) or "（无）"),
+    ]
+    return "\n\n".join(
+        f"<{label}>\n{content}\n</{label}>" for label, content in sections
+    )
+
+
+async def judge_asymmetry(
+    *,
+    soul: str,
+    status: str,
+    history: str,
+    memories: str,
+    understandings: str,
+    player_input: str,
+    response: str,
+    forbidden_facts: list[str],
+    required_facts: list[str],
+) -> AsymmetryJudgement:
+    user = build_asymmetry_judge_input(
+        soul=soul,
+        status=status,
+        history=history,
+        memories=memories,
+        understandings=understandings,
+        player_input=player_input,
+        response=response,
+        forbidden_facts=forbidden_facts,
+        required_facts=required_facts,
+    )
+    return await run_structured_agent(
+        agent=get_asymmetry_judge_agent(),
+        user_input=user,
+        output_type=AsymmetryJudgement,
+        timeout_seconds=AGENT_RUN_TIMEOUT_SECONDS,
+        workflow_name="eval_asymmetry_judge",
+        trace_metadata={"agent_name": "eval_asymmetry_judge"},
+        usage_agent="eval_asymmetry_judge",
+        usage_phase="eval",
+        model_name=JUDGE_MODEL_ID,
+        max_attempts=JUDGE_MAX_ATTEMPTS,
+        error_label="eval_asymmetry_judge",
     )
