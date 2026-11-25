@@ -72,6 +72,28 @@ class RoleplayCase(BaseModel):
     note: str = ""
 
 
+class ConsolidationCase(BaseModel):
+    """记忆整理用例：闭合检测 + EpisodeMemory 生成 + Understanding patch。
+
+    draft / raw_messages 直接内联，fixture 只提供存量 memory/understanding。
+    gold_closure_turn=None 表示该场景不应闭合，只检查误闭合。
+    """
+
+    id: str
+    suite: Literal["consolidation"] = "consolidation"
+    fixture: str = "wuxia_consolidation"
+    agent: str = "shenqingwu"
+    draft: list[dict] = Field(min_length=1)
+    raw_messages: list[dict] = Field(min_length=1)
+    until_turn: int
+    gold_closure_turn: int | None = None
+    expected_date: str = ""
+    expected_location: str = ""
+    expected_participants: list[str] = Field(default_factory=list)
+    facts: list[str] = Field(default_factory=list)
+    note: str = ""
+
+
 class LeakageCase(BaseModel):
     """信息不对称用例：给定原始历史，检查角色 prompt 的知识边界。
 
@@ -90,7 +112,7 @@ class LeakageCase(BaseModel):
     note: str = ""
 
 
-AnyCase = RetrievalCase | NarratorCase | RoleplayCase | LeakageCase
+AnyCase = RetrievalCase | NarratorCase | RoleplayCase | ConsolidationCase | LeakageCase
 
 
 def load_cases(path: Path, model: type[AnyCase]) -> list[AnyCase]:

@@ -1,0 +1,21 @@
+{
+  "consolidation.closure_hit_rate": 0.8333,
+  "consolidation.closure_false_positive_rate": 0.3333,
+  "consolidation.closure_abs_error": 0.0,
+  "consolidation.episode_append_rate": 1.0,
+  "consolidation.episode_fields_rate": 1.0,
+  "consolidation.episode_date_rate": 1.0,
+  "consolidation.episode_location_rate": 1.0,
+  "consolidation.episode_participants_rate": 1.0,
+  "consolidation.draft_slice_rate": 1.0,
+  "consolidation.episode_duplicate_rate": 0.0,
+  "consolidation.fact_coverage": 1.0,
+  "consolidation.episode_hallucination_rate": 0.0,
+  "consolidation.faithfulness_score": 5.0,
+  "consolidation.compression_score": 5.0,
+  "consolidation.understanding_update_rate": 1.0,
+  "consolidation.understanding_link_rate": 1.0,
+  "consolidation.judge_error_rate": 0.0,
+  "consolidation.generation_error_rate": 0.0,
+  "consolidation.latency_seconds": 9.3763
+}

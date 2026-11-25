@@ -48,6 +48,43 @@ class RoleplayJudgement(BaseModel):
         return (self.persona + self.goal + self.context + self.memory + self.initiative) / 5
 
 
+class EpisodeMemoryJudgement(BaseModel):
+    """EpisodeMemoryGenerator 的事实性与压缩质量评审。"""
+
+    covered_facts: list[int] = Field(
+        default_factory=list, description="被完整支持的金标准事实编号（1-based）"
+    )
+    hallucinated_claims: list[str] = Field(
+        default_factory=list, description="不被 raw/draft 支持或与事实矛盾的具体断言"
+    )
+    faithfulness: int = Field(ge=1, le=5)
+    compression: int = Field(ge=1, le=5)
+    evidence: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
+EPISODE_JUDGE_INSTRUCTIONS = """你是长期记忆整理的评审。评估「生成的事件记忆」是否忠实、完整、精炼。
+
+输入：
+- gold_facts：编号的期望事实（1-based），来自原始对话。
+- draft：角色视角的记忆草稿，可含主观感受。
+- raw_dialogue：原始对话，是客观事实的最终依据。
+- generated_episode：待评的 EpisodeMemory JSON。
+
+评分：
+- covered_facts：返回被 generated_episode 完整支持的金标准事实编号。只返回编号数组。
+- hallucinated_claims：列出 generated_episode 中 raw_dialogue / draft 里没有的具体断言，或与二者矛盾的事实。合理的概括、角色情绪、场景氛围不算幻觉；只有新增事件、人物、地点、时间、关键结论才算。
+- faithfulness（1-5）：1=多处捏造或矛盾；3=基本忠实但有细节偏差；5=事实、顺序、视角都准确。
+- compression（1-5）：1=流水账或严重遗漏；3=覆盖主要事实但冗余；5=在 300 字内抓住起点、推进和落点。
+
+规则：
+1. 只依据输入材料，不自行补全。
+2. evidence 引用 generated_episode 原文，2-5 条。
+3. date/time 字段可能已被系统从武侠纪年归一化为数字纪法（如 槐月十三 → 4月13日）；这种等价转换不算幻觉。
+4. 严格输出 JSON schema，不要输出多余文字。
+"""
+
+
 JUDGE_INSTRUCTIONS = """你是古风武侠角色扮演的评审。只评审「角色回复」本身，不评审玩家输入。
 
 评分维度（1-5，必须有明确依据）：
@@ -72,39 +109,41 @@ JUDGE_INSTRUCTIONS = """你是古风武侠角色扮演的评审。只评审「�
 
 
 _judge_agent: Agent[None, RoleplayJudgement] | None = None
+_episode_judge_agent: Agent[None, EpisodeMemoryJudgement] | None = None
 
 
-def _build_judge_agent() -> Agent[None, RoleplayJudgement]:
+def _build_judge_model():
     if not JUDGE_API_KEY:
         raise RuntimeError("EVAL_JUDGE_API_KEY / LLM_API_KEY 未配置，无法调用 judge")
 
     provider = JUDGE_PROVIDER.lower()
     if provider == "deepseek":
-        model = OpenAIChatModel(
+        return OpenAIChatModel(
             JUDGE_MODEL_ID,
             provider=DeepSeekProvider(api_key=JUDGE_API_KEY),
         )
-    elif provider == "anthropic":
-        model = AnthropicModel(
+    if provider == "anthropic":
+        return AnthropicModel(
             JUDGE_MODEL_ID,
             provider=AnthropicProvider(api_key=JUDGE_API_KEY),
         )
-    elif provider == "openai":
-        model = OpenAIChatModel(
+    if provider == "openai":
+        return OpenAIChatModel(
             JUDGE_MODEL_ID,
             provider=OpenAIProvider(
                 base_url=JUDGE_API_URL or None,
                 api_key=JUDGE_API_KEY,
             ),
         )
-    else:
-        raise ValueError(
-            f"Unsupported EVAL_JUDGE_PROVIDER: {JUDGE_PROVIDER!r}; "
-            "supported: deepseek / anthropic / openai"
-        )
+    raise ValueError(
+        f"Unsupported EVAL_JUDGE_PROVIDER: {JUDGE_PROVIDER!r}; "
+        "supported: deepseek / anthropic / openai"
+    )
 
+
+def _build_judge_agent() -> Agent[None, RoleplayJudgement]:
     return Agent(
-        model,
+        _build_judge_model(),
         name="eval_roleplay_judge",
         instructions=JUDGE_INSTRUCTIONS,
         model_settings=ModelSettings(temperature=JUDGE_TEMPERATURE),
@@ -117,6 +156,23 @@ def get_judge_agent() -> Agent[None, RoleplayJudgement]:
     if _judge_agent is None:
         _judge_agent = _build_judge_agent()
     return _judge_agent
+
+
+def _build_episode_judge_agent() -> Agent[None, EpisodeMemoryJudgement]:
+    return Agent(
+        _build_judge_model(),
+        name="eval_episode_judge",
+        instructions=EPISODE_JUDGE_INSTRUCTIONS,
+        model_settings=ModelSettings(temperature=JUDGE_TEMPERATURE),
+        output_type=PromptedOutput(EpisodeMemoryJudgement),
+    )
+
+
+def get_episode_judge_agent() -> Agent[None, EpisodeMemoryJudgement]:
+    global _episode_judge_agent
+    if _episode_judge_agent is None:
+        _episode_judge_agent = _build_episode_judge_agent()
+    return _episode_judge_agent
 
 
 def build_judge_input(
@@ -175,4 +231,53 @@ async def judge_roleplay(
         model_name=JUDGE_MODEL_ID,
         max_attempts=JUDGE_MAX_ATTEMPTS,
         error_label="eval_judge",
+    )
+
+
+def build_episode_judge_input(
+    *,
+    facts: list[str],
+    draft: str,
+    raw_dialogue: str,
+    episode_json: str,
+) -> str:
+    gold_facts = "\n".join(
+        f"{index}. {fact}" for index, fact in enumerate(facts, start=1)
+    )
+    sections = [
+        ("gold_facts", gold_facts or "（无）"),
+        ("draft", draft.strip() or "（无）"),
+        ("raw_dialogue", raw_dialogue.strip() or "（无）"),
+        ("generated_episode", episode_json.strip() or "（无）"),
+    ]
+    return "\n\n".join(
+        f"<{label}>\n{content}\n</{label}>" for label, content in sections
+    )
+
+
+async def judge_episode_memory(
+    *,
+    facts: list[str],
+    draft: str,
+    raw_dialogue: str,
+    episode_json: str,
+) -> EpisodeMemoryJudgement:
+    user = build_episode_judge_input(
+        facts=facts,
+        draft=draft,
+        raw_dialogue=raw_dialogue,
+        episode_json=episode_json,
+    )
+    return await run_structured_agent(
+        agent=get_episode_judge_agent(),
+        user_input=user,
+        output_type=EpisodeMemoryJudgement,
+        timeout_seconds=AGENT_RUN_TIMEOUT_SECONDS,
+        workflow_name="eval_episode_judge",
+        trace_metadata={"agent_name": "eval_episode_judge"},
+        usage_agent="eval_episode_judge",
+        usage_phase="eval",
+        model_name=JUDGE_MODEL_ID,
+        max_attempts=JUDGE_MAX_ATTEMPTS,
+        error_label="eval_episode_judge",
     )

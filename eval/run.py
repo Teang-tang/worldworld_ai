@@ -40,12 +40,14 @@ from eval.config import (  # noqa: E402
     REPORTS_DIR,
 )
 from eval.schema import (  # noqa: E402
+    ConsolidationCase,
     LeakageCase,
     NarratorCase,
     RetrievalCase,
     RoleplayCase,
     load_cases,
 )
+from eval.suites.consolidation import run_consolidation_suite  # noqa: E402
 from eval.suites.leakage import run_leakage_suite  # noqa: E402
 from eval.suites.narrator import run_narrator_suite  # noqa: E402
 from eval.suites.retrieval import run_retrieval_suite  # noqa: E402
@@ -68,6 +70,11 @@ LOWER_IS_BETTER = {
     "roleplay.ooc_rate",
     "roleplay.anachronism_rate",
     "roleplay.memory_hallucination_rate",
+    "consolidation.closure_false_positive_rate",
+    "consolidation.episode_duplicate_rate",
+    "consolidation.episode_hallucination_rate",
+    "consolidation.judge_error_rate",
+    "consolidation.generation_error_rate",
 }
 RATE_METRICS = {
     "must_hit_at_3",
@@ -100,6 +107,20 @@ RATE_METRICS = {
     "memory_hallucination_rate",
     "memory_use_rate",
     "roleplay_pass_rate",
+    "closure_hit_rate",
+    "closure_false_positive_rate",
+    "episode_append_rate",
+    "episode_fields_rate",
+    "episode_date_rate",
+    "episode_location_rate",
+    "episode_participants_rate",
+    "draft_slice_rate",
+    "episode_duplicate_rate",
+    "episode_hallucination_rate",
+    "understanding_update_rate",
+    "understanding_link_rate",
+    "judge_error_rate",
+    "generation_error_rate",
 }
 
 
@@ -294,6 +315,11 @@ async def _run(args: argparse.Namespace) -> tuple[dict[str, dict[str, Any]], dic
         )
         baseline.update(_load_baseline("roleplay"))
 
+    if args.suite in {"consolidation", "all"}:
+        cases = load_cases(CASES_DIR / "consolidation.jsonl", ConsolidationCase)
+        payloads["consolidation"] = await run_consolidation_suite(cases)
+        baseline.update(_load_baseline("consolidation"))
+
     if args.suite in {"leakage", "all"}:
         cases = load_cases(CASES_DIR / "leakage.jsonl", LeakageCase)
         payloads["leakage"] = await run_leakage_suite(cases)
@@ -310,7 +336,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="WorldWorld AI eval runner")
     parser.add_argument(
         "--suite",
-        choices=["retrieval", "narrator", "roleplay", "leakage", "all"],
+        choices=[
+            "retrieval",
+            "narrator",
+            "roleplay",
+            "consolidation",
+            "leakage",
+            "all",
+        ],
         default="all",
     )
     parser.add_argument(

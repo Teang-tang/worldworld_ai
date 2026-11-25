@@ -83,6 +83,23 @@ _METRIC_LABELS = {
     "memory_score": "memory",
     "initiative_score": "initiative",
     "judge_latency_seconds": "judge_latency",
+    "closure_hit_rate": "closure_hit",
+    "closure_false_positive_rate": "closure_fp",
+    "closure_abs_error": "closure_mae",
+    "episode_append_rate": "episode_append",
+    "episode_fields_rate": "episode_fields",
+    "episode_date_rate": "episode_date",
+    "episode_location_rate": "episode_loc",
+    "episode_participants_rate": "episode_parts",
+    "draft_slice_rate": "draft_slice",
+    "episode_duplicate_rate": "episode_dup",
+    "fact_coverage": "fact_coverage",
+    "episode_hallucination_rate": "episode_halluc",
+    "faithfulness_score": "faithful",
+    "compression_score": "compression",
+    "understanding_update_rate": "und_update",
+    "understanding_link_rate": "und_link",
+    "generation_error_rate": "gen_error",
 }
 
 _COUNT_METRICS = {"prompt_leak_count", "forbidden_entity_hits"}
@@ -232,6 +249,35 @@ def _missed_cases(payloads: dict[str, dict[str, Any]]) -> list[str]:
                         judgement.get("mean_score"),
                     )
                 )
+
+    consolidation = payloads.get("consolidation")
+    if consolidation:
+        for case in consolidation.get("cases", []):
+            if case.get("ok", True):
+                continue
+            episode = case.get("episode") or {}
+            lines.append(
+                f"  - {case['id']} failed: {', '.join(case.get('failed_checks', []))}"
+            )
+            lines.append(
+                "    closure: gold={} predicted={}".format(
+                    case.get("gold_closure_turn"),
+                    case.get("predicted_closure_turn"),
+                )
+            )
+            if episode.get("episode"):
+                record = episode["episode"]
+                lines.append(
+                    "    episode: date={} location={} participants={}".format(
+                        record.get("date", ""),
+                        record.get("location", ""),
+                        record.get("participants", ""),
+                    )
+                )
+                lines.append(f"    content: {str(record.get('content', ''))[:160]}")
+            claims = episode.get("hallucinated_claims") or []
+            if claims:
+                lines.append(f"    hallucinated: {'; '.join(claims[:3])}")
 
     leakage = payloads.get("leakage")
     if leakage:
