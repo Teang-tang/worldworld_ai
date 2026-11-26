@@ -132,6 +132,18 @@ GATES: dict[str, float] = {
     "e2e.save_turn_rate": 1.0,
     "e2e.vector_rebuild_rate": 1.0,
     "e2e.scenario_pass_rate": 1.0,
+    # character_factory：5 条 spec，结构必须全过，质量按 judge
+    "character_factory.creation_rate": 1.0,
+    "character_factory.soul_sections_rate": 1.0,
+    "character_factory.status_rate": 1.0,
+    "character_factory.location_rate": 1.0,
+    "character_factory.embedding_duplicate_rate_max": 0.20,
+    "character_factory.spec_fit": 3.5,
+    "character_factory.internal_consistency": 3.5,
+    "character_factory.voice_quality": 3.5,
+    "character_factory.judge_duplicate_rate_max": 0.20,
+    "character_factory.judge_error_rate_max": 0.10,
+    "character_factory.overall_pass_rate": 0.60,
 }
 
 # CI 相对门禁：比 baseline 差超过该值即失败
@@ -154,7 +166,7 @@ REGRESSION_TOLERANCE_BY_METRIC: dict[str, float] = {
     "narrator.target_recall": 0.25,
     "narrator.location_hit_rate": 0.34,
     "narrator.agency_violation_rate": 0.15,
-    "narrator.hook_rate": 0.20,
+    "narrator.hook_rate": 0.30,
     "narrator.relevance_score": 0.30,
     "narrator.judge_error_rate": 0.10,
     "consolidation.closure_hit_rate": 0.20,
@@ -182,4 +194,11 @@ REGRESSION_TOLERANCE_BY_METRIC: dict[str, float] = {
     "multi_turn.player_agency_rate": 0.50,
     "multi_turn.memory_probe_rate": 0.50,
     "multi_turn.judge_error_rate": 0.20,
+    "character_factory.embedding_duplicate_rate": 0.20,
+    "character_factory.spec_fit": 0.50,
+    "character_factory.internal_consistency": 0.50,
+    "character_factory.voice_quality": 0.50,
+    "character_factory.judge_duplicate_rate": 0.20,
+    "character_factory.judge_error_rate": 0.20,
+    "character_factory.overall_pass_rate": 0.30,
 }

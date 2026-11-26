@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
+import app.character_factory as character_factory_module
 import app.memory.retrieval as retrieval_module
 import repository.config as config
 import repository.runtime_state as runtime_state
@@ -56,6 +57,7 @@ async def runtime_sandbox(fixture_dir: Path) -> AsyncIterator[Path]:
         "VECTOR_DB_PATH": vector_store_module.DB_PATH,
         "RETRIEVAL_DB_PATH": retrieval_module.DB_PATH,
         "RUNTIME_STATE_CHARACTERS_DIR": runtime_state.CHARACTERS_DIR,
+        "CHARACTER_FACTORY_CHARACTERS_DIR": character_factory_module.CHARACTERS_DIR,
     }
 
     # 旧的全局连接可能指向真实 DB；先关掉，避免路径切换后仍复用旧句柄。
@@ -67,6 +69,7 @@ async def runtime_sandbox(fixture_dir: Path) -> AsyncIterator[Path]:
     vector_store_module.DB_PATH = new_db_path
     retrieval_module.DB_PATH = new_db_path
     runtime_state.CHARACTERS_DIR = characters_dir
+    character_factory_module.CHARACTERS_DIR = characters_dir
     character_repo.invalidate()
     read_player_name.cache_clear()
 
@@ -79,6 +82,9 @@ async def runtime_sandbox(fixture_dir: Path) -> AsyncIterator[Path]:
         vector_store_module.DB_PATH = saved["VECTOR_DB_PATH"]
         retrieval_module.DB_PATH = saved["RETRIEVAL_DB_PATH"]
         runtime_state.CHARACTERS_DIR = saved["RUNTIME_STATE_CHARACTERS_DIR"]
+        character_factory_module.CHARACTERS_DIR = saved[
+            "CHARACTER_FACTORY_CHARACTERS_DIR"
+        ]
         character_repo.invalidate()
         read_player_name.cache_clear()
         await _cleanup_sandbox(temp_root)

@@ -133,6 +133,16 @@ _METRIC_LABELS = {
     "save_raw_rate": "save_raw",
     "save_turn_rate": "save_turn",
     "vector_rebuild_rate": "vector_rebuild",
+    "creation_rate": "creation",
+    "soul_sections_rate": "soul_sections",
+    "status_rate": "status",
+    "location_rate": "location",
+    "embedding_duplicate_rate": "embed_dup",
+    "spec_fit": "spec_fit",
+    "internal_consistency": "consistency",
+    "voice_quality": "voice_quality",
+    "judge_duplicate_rate": "judge_dup",
+    "overall_pass_rate": "overall_pass",
     "llm_calls": "llm_calls",
     "llm_errors": "llm_errors",
     "llm_requests": "llm_requests",
@@ -379,6 +389,33 @@ def _missed_cases(payloads: dict[str, dict[str, Any]]) -> list[str]:
                 lines.append(f"    leaked: {', '.join(judgement['leaked_facts'])}")
             if judgement.get("used_facts"):
                 lines.append(f"    used: {', '.join(judgement['used_facts'])}")
+
+    character_factory = payloads.get("character_factory")
+    if character_factory:
+        for case in character_factory.get("cases", []):
+            if case.get("ok", True):
+                continue
+            judgement = case.get("judgement") or {}
+            lines.append(
+                f"  - {case['id']} failed: {', '.join(case.get('failed_checks', []))}"
+            )
+            if case.get("character_id"):
+                lines.append(
+                    "    created: {} / {} / {}".format(
+                        case.get("character_id"),
+                        case.get("display_name"),
+                        case.get("identity"),
+                    )
+                )
+            lines.append(
+                "    similarity={} spec_fit={} consistency={} voice={} judge_dup={}".format(
+                    case.get("embedding_similarity"),
+                    judgement.get("spec_fit"),
+                    judgement.get("internal_consistency"),
+                    judgement.get("voice_quality"),
+                    judgement.get("duplicate_of_existing"),
+                )
+            )
 
     multi_turn = payloads.get("multi_turn")
     if multi_turn:

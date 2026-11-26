@@ -1,0 +1,5 @@
+{"id":"factory-doctor","suite":"character_factory","fixture":"wuxia_retrieval","background_hint":"临江城温氏医馆新来的年轻大夫，与温晚是同门，性格谨慎，说话慢条斯理。","name_hint":"顾行舟","initial_location":"温氏医馆","note":"同门医者，温吞谨慎"}
+{"id":"factory-boatman","suite":"character_factory","fixture":"wuxia_retrieval","background_hint":"沧澜江上的年轻船夫，熟悉水路，嘴碎但热心，欠玩家一个人情。","name_hint":"泥鳅","initial_location":"临江渡口","note":"市井船夫，消息灵通"}
+{"id":"factory-outer-disciple","suite":"character_factory","fixture":"wuxia_retrieval","background_hint":"云隐剑派外门弟子，性子急，崇拜沈清梧，对玩家抱有敌意。","name_hint":"陆青崖","initial_location":"云隐谷","note":"同门后辈，敌意锚点"}
+{"id":"factory-pawnshop","suite":"character_factory","fixture":"wuxia_retrieval","background_hint":"临江城当铺的掌柜，消息灵通，见钱眼开，但守一条不卖人命的底线。","name_hint":"钱三娘","initial_location":"临江城当铺","note":"灰色商人，有底线"}
+{"id":"factory-teahouse-spy","suite":"character_factory","fixture":"wuxia_retrieval","background_hint":"忘川宫安插在临江城的暗探，表面是临江楼的说书人，善于套话，真实身份无人知晓。","name_hint":"白先生","initial_location":"临江楼","note":"伪装身份的暗探"}

@@ -118,6 +118,36 @@ class MultiTurnJudgement(BaseModel):
     summary: str = ""
 
 
+class CharacterFactoryJudgement(BaseModel):
+    """新角色工厂产出评审。"""
+
+    spec_fit: int = Field(ge=1, le=5)
+    internal_consistency: int = Field(ge=1, le=5)
+    voice_quality: int = Field(ge=1, le=5)
+    duplicate_of_existing: bool
+    evidence: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
+CHARACTER_FACTORY_JUDGE_INSTRUCTIONS = """你是古风武侠角色工厂的评审。评估一个新角色的 soul / status 是否可用。
+
+输入：
+- spec：narrator 给出的背景、名字提示、初始位置。
+- world_setting：世界设定。
+- existing_characters：现有角色的 id / 显示名 / 身份摘要。
+- new_soul / new_status：工厂生成的角色文件。
+
+判断：
+- spec_fit（1-5）：identity、goal、past、habits、reactions、voice 是否贴合 spec 与武侠世界。
+- internal_consistency（1-5）：六段之间是否互相支持，没有明显矛盾或人设撕裂。
+- voice_quality（1-5）：voice 是否像这个角色会说的话，有辨识度且不串味。
+- duplicate_of_existing：是否与 existing_characters 中某个角色在身份、目标或语气上高度重合。
+- evidence：引用 new_soul 原文，2-5 条。
+
+规则：只依据输入材料；严格输出 JSON schema。
+"""
+
+
 MULTI_TURN_JUDGE_INSTRUCTIONS = """你是多轮角色扮演剧本的评审。评估整段 transcript，而不是单轮。
 
 输入：
@@ -230,6 +260,7 @@ _episode_judge_agent: Agent[None, EpisodeMemoryJudgement] | None = None
 _asymmetry_judge_agent: Agent[None, AsymmetryJudgement] | None = None
 _narrator_judge_agent: Agent[None, NarratorJudgement] | None = None
 _multi_turn_judge_agent: Agent[None, MultiTurnJudgement] | None = None
+_character_factory_judge_agent: Agent[None, CharacterFactoryJudgement] | None = None
 
 
 def _build_judge_model():
@@ -344,6 +375,23 @@ def get_multi_turn_judge_agent() -> Agent[None, MultiTurnJudgement]:
     if _multi_turn_judge_agent is None:
         _multi_turn_judge_agent = _build_multi_turn_judge_agent()
     return _multi_turn_judge_agent
+
+
+def _build_character_factory_judge_agent() -> Agent[None, CharacterFactoryJudgement]:
+    return Agent(
+        _build_judge_model(),
+        name="eval_character_factory_judge",
+        instructions=CHARACTER_FACTORY_JUDGE_INSTRUCTIONS,
+        model_settings=ModelSettings(temperature=JUDGE_TEMPERATURE),
+        output_type=PromptedOutput(CharacterFactoryJudgement),
+    )
+
+
+def get_character_factory_judge_agent() -> Agent[None, CharacterFactoryJudgement]:
+    global _character_factory_judge_agent
+    if _character_factory_judge_agent is None:
+        _character_factory_judge_agent = _build_character_factory_judge_agent()
+    return _character_factory_judge_agent
 
 
 def build_judge_input(
@@ -621,4 +669,54 @@ async def judge_multi_turn(
         model_name=JUDGE_MODEL_ID,
         max_attempts=JUDGE_MAX_ATTEMPTS,
         error_label="eval_multi_turn_judge",
+    )
+
+
+def build_character_factory_judge_input(
+    *,
+    spec: str,
+    world_setting: str,
+    existing_characters: str,
+    new_soul: str,
+    new_status: str,
+) -> str:
+    sections = [
+        ("spec", spec.strip() or "（无）"),
+        ("world_setting", world_setting.strip() or "（无）"),
+        ("existing_characters", existing_characters.strip() or "（无）"),
+        ("new_soul", new_soul.strip() or "（无）"),
+        ("new_status", new_status.strip() or "（无）"),
+    ]
+    return "\n\n".join(
+        f"<{label}>\n{content}\n</{label}>" for label, content in sections
+    )
+
+
+async def judge_character_factory(
+    *,
+    spec: str,
+    world_setting: str,
+    existing_characters: str,
+    new_soul: str,
+    new_status: str,
+) -> CharacterFactoryJudgement:
+    user = build_character_factory_judge_input(
+        spec=spec,
+        world_setting=world_setting,
+        existing_characters=existing_characters,
+        new_soul=new_soul,
+        new_status=new_status,
+    )
+    return await run_structured_agent(
+        agent=get_character_factory_judge_agent(),
+        user_input=user,
+        output_type=CharacterFactoryJudgement,
+        timeout_seconds=AGENT_RUN_TIMEOUT_SECONDS,
+        workflow_name="eval_character_factory_judge",
+        trace_metadata={"agent_name": "eval_character_factory_judge"},
+        usage_agent="eval_character_factory_judge",
+        usage_phase="eval",
+        model_name=JUDGE_MODEL_ID,
+        max_attempts=JUDGE_MAX_ATTEMPTS,
+        error_label="eval_character_factory_judge",
     )

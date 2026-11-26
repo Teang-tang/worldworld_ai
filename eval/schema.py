@@ -94,6 +94,18 @@ class ConsolidationCase(BaseModel):
     note: str = ""
 
 
+class CharacterFactoryCase(BaseModel):
+    """新角色工厂用例：给 spec，评估 soul/status 与世界一致性。"""
+
+    id: str
+    suite: Literal["character_factory"] = "character_factory"
+    fixture: str = "wuxia_retrieval"
+    background_hint: str
+    name_hint: str = ""
+    initial_location: str = ""
+    note: str = ""
+
+
 class E2ECase(BaseModel):
     """端到端用例：SSE 事件顺序/落盘，或存档导出导入往返。"""
 
@@ -167,6 +179,7 @@ AnyCase = (
     | ConsolidationCase
     | AsymmetryCase
     | MultiTurnCase
+    | CharacterFactoryCase
     | E2ECase
     | LeakageCase
 )

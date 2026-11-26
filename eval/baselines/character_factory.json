@@ -1,0 +1,14 @@
+{
+  "character_factory.creation_rate": 1.0,
+  "character_factory.soul_sections_rate": 1.0,
+  "character_factory.status_rate": 1.0,
+  "character_factory.location_rate": 1.0,
+  "character_factory.embedding_duplicate_rate": 0.0,
+  "character_factory.spec_fit": 4.8,
+  "character_factory.internal_consistency": 4.6,
+  "character_factory.voice_quality": 4.8,
+  "character_factory.judge_duplicate_rate": 0.0,
+  "character_factory.judge_error_rate": 0.0,
+  "character_factory.overall_pass_rate": 1.0,
+  "character_factory.latency_seconds": 19.558
+}

@@ -26,6 +26,7 @@ if not exist "%PY%" (
 
 echo.
 echo [1/1] Quality eval ...
+echo [info] multi_turn is skipped by default; run eval.run --suite multi_turn to include it.
 "%PY%" -m eval.run --suite all --strict --repeat 3 --narrator-repeat 1 --roleplay-repeat 1
 set "CODE=%ERRORLEVEL%"
 

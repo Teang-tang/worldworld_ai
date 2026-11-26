@@ -46,6 +46,7 @@ from eval.config import (  # noqa: E402
 )
 from eval.schema import (  # noqa: E402
     AsymmetryCase,
+    CharacterFactoryCase,
     ConsolidationCase,
     E2ECase,
     LeakageCase,
@@ -56,6 +57,7 @@ from eval.schema import (  # noqa: E402
     load_cases,
 )
 from eval.suites.asymmetry import run_asymmetry_suite  # noqa: E402
+from eval.suites.character_factory import run_character_factory_suite  # noqa: E402
 from eval.suites.consolidation import run_consolidation_suite  # noqa: E402
 from eval.suites.e2e import run_e2e_suite  # noqa: E402
 from eval.suites.leakage import run_leakage_suite  # noqa: E402
@@ -92,6 +94,8 @@ LOWER_IS_BETTER = {
     "asymmetry.history_leak_rate",
     "multi_turn.contradiction_rate",
     "e2e.error_event_rate",
+    "character_factory.embedding_duplicate_rate",
+    "character_factory.judge_duplicate_rate",
 }
 RATE_METRICS = {
     "must_hit_at_3",
@@ -164,6 +168,13 @@ RATE_METRICS = {
     "save_turn_rate",
     "vector_rebuild_rate",
     "scenario_pass_rate",
+    "creation_rate",
+    "soul_sections_rate",
+    "status_rate",
+    "location_rate",
+    "embedding_duplicate_rate",
+    "judge_duplicate_rate",
+    "overall_pass_rate",
 }
 
 
@@ -430,7 +441,19 @@ async def _run(
         )
         baseline.update(_load_baseline("asymmetry"))
 
-    if args.suite in {"multi_turn", "all"}:
+    if args.suite in {"character_factory", "all"}:
+        cases = load_cases(
+            CASES_DIR / "character_factory.jsonl", CharacterFactoryCase
+        )
+        payloads["character_factory"] = await _traced(
+            collector, "character_factory", run_character_factory_suite(cases)
+        )
+        baseline.update(_load_baseline("character_factory"))
+
+    # multi_turn 成本高，默认不随 all 运行；用 --suite multi_turn 或 --include-multi-turn 启用
+    if args.suite == "multi_turn" or (
+        args.suite == "all" and args.include_multi_turn
+    ):
         cases = load_cases(CASES_DIR / "multi_turn.jsonl", MultiTurnCase)
         payloads["multi_turn"] = await _traced(
             collector, "multi_turn", run_multi_turn_suite(cases)
@@ -468,6 +491,7 @@ def main() -> int:
             "roleplay",
             "consolidation",
             "asymmetry",
+            "character_factory",
             "multi_turn",
             "e2e",
             "leakage",
@@ -483,6 +507,11 @@ def main() -> int:
     )
     parser.add_argument(
         "--roleplay-repeat", type=int, default=1, help="roleplay 套件重复次数"
+    )
+    parser.add_argument(
+        "--include-multi-turn",
+        action="store_true",
+        help="在 --suite all 中额外运行 multi_turn（默认跳过以节省时间）",
     )
     parser.add_argument("--report-dir", type=Path, default=None)
     parser.add_argument("--write-baseline", action="store_true", help="把本次结果写成 baseline")
