@@ -3,15 +3,58 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import types
 import typing
 from collections.abc import Callable
 from typing import Any, TypeVar
 
+from repository.call_usage import record_call
 from repository.log_config.routing import routing_logger
 from repository.config import AGENT_RUN_MAX_ATTEMPTS, AGENT_RUN_TIMEOUT_SECONDS
 
 T = TypeVar("T")
+
+
+def _extract_usage(result: Any) -> dict[str, int]:
+    """从 pydantic-ai RunResult 提取 token 用量；失败时返回空 dict。"""
+    try:
+        usage = result.usage()
+    except Exception:
+        return {}
+    return {
+        "requests": int(getattr(usage, "requests", 0) or 0),
+        "input_tokens": int(getattr(usage, "input_tokens", 0) or 0),
+        "output_tokens": int(getattr(usage, "output_tokens", 0) or 0),
+        "total_tokens": int(getattr(usage, "total_tokens", 0) or 0),
+        "cache_read_tokens": int(getattr(usage, "cache_read_tokens", 0) or 0),
+        "cache_write_tokens": int(getattr(usage, "cache_write_tokens", 0) or 0),
+    }
+
+
+def _record_llm_call(
+    *,
+    label: str,
+    metadata: dict[str, str],
+    attempt: int,
+    latency_seconds: float,
+    ok: bool,
+    usage: dict[str, int],
+    error: str = "",
+) -> None:
+    record_call(
+        kind="llm",
+        label=label,
+        workflow_name=metadata.get("workflow_name", ""),
+        usage_agent=metadata.get("usage_agent", ""),
+        usage_phase=metadata.get("usage_phase", ""),
+        model_name=metadata.get("model_name", ""),
+        attempt=attempt,
+        ok=ok,
+        error=error,
+        latency_seconds=round(latency_seconds, 4),
+        **usage,
+    )
 
 
 def _matches_output_type(value: Any, output_type: Any) -> bool:
@@ -60,13 +103,25 @@ async def _run_agent_with_retries(
         raise ValueError("max_attempts must be >= 1")
 
     for attempt in range(1, max_attempts + 1):
+        started = time.perf_counter()
+        usage: dict[str, int] = {}
         try:
             result = await asyncio.wait_for(
                 agent.run(user_input, metadata=metadata),
                 timeout=timeout_seconds,
             )
-            return on_result(result)
+            usage = _extract_usage(result)
+            output = on_result(result)
         except Exception as exc:
+            _record_llm_call(
+                label=label,
+                metadata=metadata,
+                attempt=attempt,
+                latency_seconds=time.perf_counter() - started,
+                ok=False,
+                usage=usage,
+                error=type(exc).__name__,
+            )
             exc_desc = (
                 f"超时（>{timeout_seconds}s）"
                 if isinstance(exc, asyncio.TimeoutError)
@@ -88,6 +143,16 @@ async def _run_agent_with_retries(
                 max_attempts,
                 exc_desc,
             )
+        else:
+            _record_llm_call(
+                label=label,
+                metadata=metadata,
+                attempt=attempt,
+                latency_seconds=time.perf_counter() - started,
+                ok=True,
+                usage=usage,
+            )
+            return output
 
     raise RuntimeError("unreachable LLM retry state")
 

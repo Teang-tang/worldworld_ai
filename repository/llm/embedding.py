@@ -7,9 +7,11 @@ EMBEDDING_DIM 未配置、为空或设为 auto/default 时，不向接口传 dim
 from __future__ import annotations
 
 import os
+import time
 
 import httpx
 
+from repository.call_usage import record_call
 from repository.config import EMBEDDING_REQUEST_TIMEOUT_SECONDS
 
 
@@ -64,24 +66,74 @@ def _extract_embeddings(data: dict) -> list[list[float]]:
 async def embed_async(texts: list[str]) -> list[list[float]]:
     """异步计算嵌入。"""
     _validate_embed_config()
-    async with httpx.AsyncClient(timeout=EMBEDDING_REQUEST_TIMEOUT_SECONDS) as client:
-        resp = await client.post(
-            EMBED_API_URL,
-            headers={"Authorization": f"Bearer {EMBED_API_KEY}", "Content-Type": "application/json"},
-            json=_embedding_payload(texts),
+    started = time.perf_counter()
+    text_chars = sum(len(text) for text in texts)
+    try:
+        async with httpx.AsyncClient(timeout=EMBEDDING_REQUEST_TIMEOUT_SECONDS) as client:
+            resp = await client.post(
+                EMBED_API_URL,
+                headers={"Authorization": f"Bearer {EMBED_API_KEY}", "Content-Type": "application/json"},
+                json=_embedding_payload(texts),
+            )
+            resp.raise_for_status()
+            result = _extract_embeddings(resp.json())
+    except Exception as exc:
+        record_call(
+            kind="embedding",
+            model=EMBED_MODEL,
+            calls=1,
+            texts=len(texts),
+            text_chars=text_chars,
+            ok=False,
+            error=type(exc).__name__,
+            latency_seconds=round(time.perf_counter() - started, 4),
         )
-        resp.raise_for_status()
-        return _extract_embeddings(resp.json())
+        raise
+    record_call(
+        kind="embedding",
+        model=EMBED_MODEL,
+        calls=1,
+        texts=len(texts),
+        text_chars=text_chars,
+        ok=True,
+        latency_seconds=round(time.perf_counter() - started, 4),
+    )
+    return result
 
 
 def embed_sync(texts: list[str]) -> list[list[float]]:
     """同步计算嵌入（用于同步检索路径）。"""
     _validate_embed_config()
-    resp = httpx.post(
-        EMBED_API_URL,
-        headers={"Authorization": f"Bearer {EMBED_API_KEY}", "Content-Type": "application/json"},
-        json=_embedding_payload(texts),
-        timeout=EMBEDDING_REQUEST_TIMEOUT_SECONDS,
+    started = time.perf_counter()
+    text_chars = sum(len(text) for text in texts)
+    try:
+        resp = httpx.post(
+            EMBED_API_URL,
+            headers={"Authorization": f"Bearer {EMBED_API_KEY}", "Content-Type": "application/json"},
+            json=_embedding_payload(texts),
+            timeout=EMBEDDING_REQUEST_TIMEOUT_SECONDS,
+        )
+        resp.raise_for_status()
+        result = _extract_embeddings(resp.json())
+    except Exception as exc:
+        record_call(
+            kind="embedding",
+            model=EMBED_MODEL,
+            calls=1,
+            texts=len(texts),
+            text_chars=text_chars,
+            ok=False,
+            error=type(exc).__name__,
+            latency_seconds=round(time.perf_counter() - started, 4),
+        )
+        raise
+    record_call(
+        kind="embedding",
+        model=EMBED_MODEL,
+        calls=1,
+        texts=len(texts),
+        text_chars=text_chars,
+        ok=True,
+        latency_seconds=round(time.perf_counter() - started, 4),
     )
-    resp.raise_for_status()
-    return _extract_embeddings(resp.json())
+    return result

@@ -27,6 +27,21 @@ JUDGE_API_KEY = os.getenv("EVAL_JUDGE_API_KEY") or os.getenv("LLM_API_KEY") or "
 JUDGE_TEMPERATURE = float(os.getenv("EVAL_JUDGE_TEMPERATURE", "0"))
 JUDGE_MAX_ATTEMPTS = 2
 
+# LLM token 单价（每 100 万 token）。不配置时只报 token，不伪造金额。
+# 例：EVAL_PRICE_INPUT_PER_1M=1.0 EVAL_PRICE_OUTPUT_PER_1M=2.0 EVAL_PRICE_CURRENCY=CNY
+LLM_INPUT_PRICE_PER_1M = float(os.getenv("EVAL_PRICE_INPUT_PER_1M", "0") or 0)
+LLM_OUTPUT_PRICE_PER_1M = float(os.getenv("EVAL_PRICE_OUTPUT_PER_1M", "0") or 0)
+# 缓存命中价；不配置时按普通输入价计算（偏保守）
+LLM_CACHE_READ_PRICE_PER_1M = float(
+    os.getenv("EVAL_PRICE_CACHE_READ_PER_1M", "-1") or -1
+)
+PRICE_CURRENCY = os.getenv("EVAL_PRICE_CURRENCY", "USD")
+PRICE_CONFIGURED = (
+    LLM_INPUT_PRICE_PER_1M > 0
+    or LLM_OUTPUT_PRICE_PER_1M > 0
+    or LLM_CACHE_READ_PRICE_PER_1M > 0
+)
+
 # 发布/展示绝对目标（初值，跑 baseline 后校准）
 GATES: dict[str, float] = {
     "retrieval.must_hit_at_3": 0.85,

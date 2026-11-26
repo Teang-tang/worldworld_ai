@@ -34,6 +34,11 @@ from eval.config import (  # noqa: E402
     CASES_DIR,
     GATES,
     JUDGE_MODEL_ID,
+    LLM_CACHE_READ_PRICE_PER_1M,
+    LLM_INPUT_PRICE_PER_1M,
+    LLM_OUTPUT_PRICE_PER_1M,
+    PRICE_CONFIGURED,
+    PRICE_CURRENCY,
     PROJECT_ROOT,
     REGRESSION_TOLERANCE,
     REGRESSION_TOLERANCE_BY_METRIC,
@@ -54,7 +59,9 @@ from eval.suites.leakage import run_leakage_suite  # noqa: E402
 from eval.suites.narrator import run_narrator_suite  # noqa: E402
 from eval.suites.retrieval import run_retrieval_suite  # noqa: E402
 from eval.suites.roleplay import run_roleplay_suite  # noqa: E402
+from eval.telemetry import UsageCollector  # noqa: E402
 from eval.terminal import render_terminal  # noqa: E402
+from repository.call_usage import reset_call_recorder, set_call_recorder  # noqa: E402
 
 
 LOWER_IS_BETTER = {
@@ -164,6 +171,11 @@ def _run_metadata() -> dict[str, str]:
         "judge_model_id": JUDGE_MODEL_ID,
         "embedding_model": os.getenv("EMBEDDING_MODEL_ID") or os.getenv("EMBEDDING_MODEL", ""),
         "rerank_model": os.getenv("RERANK_MODEL", ""),
+        "price_configured": str(PRICE_CONFIGURED).lower(),
+        "price_currency": PRICE_CURRENCY,
+        "price_input_per_1m": str(LLM_INPUT_PRICE_PER_1M),
+        "price_output_per_1m": str(LLM_OUTPUT_PRICE_PER_1M),
+        "price_cache_read_per_1m": str(LLM_CACHE_READ_PRICE_PER_1M),
         "config_sha1": _sha1(PROJECT_ROOT / "config.toml"),
         "prompts_sha1": hashlib.sha1(prompt_blob).hexdigest()[:12],
     }
@@ -250,7 +262,11 @@ def _format_metric(
     return f"| `{name}` | {value}{ci} | {n}{target_text} |"
 
 
-def _markdown(payloads: dict[str, dict[str, Any]], metadata: dict[str, str]) -> str:
+def _markdown(
+    payloads: dict[str, dict[str, Any]],
+    metadata: dict[str, str],
+    cost_payload: dict[str, Any] | None = None,
+) -> str:
     lines = [
         "# WorldWorld AI Eval",
         "",
@@ -278,6 +294,34 @@ def _markdown(payloads: dict[str, dict[str, Any]], metadata: dict[str, str]) -> 
             target, comparator = targets.get(f"{suite}.{name}", (None, "≥"))
             lines.append(_format_metric(name, data, target, comparator))
         lines.append("")
+
+    if cost_payload:
+        lines.append(f"## cost & latency (n={cost_payload.get('n_cases', 0)})")
+        lines.append("")
+        lines.append(f"- currency: `{cost_payload.get('currency', '')}`")
+        if not cost_payload.get("price_configured"):
+            lines.append("- LLM cost: n/a（设置 `EVAL_PRICE_INPUT_PER_1M` / `EVAL_PRICE_OUTPUT_PER_1M` 后计算）")
+        lines.append("")
+        lines.append("| metric | value | n |")
+        lines.append("|---|---|---|")
+        for name, data in cost_payload.get("metrics", {}).items():
+            lines.append(_format_metric(name, data, None))
+        breakdown = cost_payload.get("breakdown", [])
+        if breakdown:
+            lines.append("")
+            lines.append("| suite | agent | phase | calls | errors | input | output | cache | cost | p50 | p95 |")
+            lines.append("|---|---|---|---|---|---|---|---|---|---|---|")
+            for row in breakdown:
+                cost = row.get("cost")
+                cost_text = f"{cost}" if cost is not None else "n/a"
+                lines.append(
+                    f"| `{row.get('suite')}` | `{row.get('agent')}` | `{row.get('phase')}` | "
+                    f"{row.get('calls')} | {row.get('errors', 0)} | "
+                    f"{row.get('input_tokens')} | {row.get('output_tokens')} | "
+                    f"{row.get('cache_read_tokens')} | {cost_text} | "
+                    f"{row.get('latency_p50')} | {row.get('latency_p95')} |"
+                )
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -300,42 +344,69 @@ def _load_baseline(suite: str) -> dict[str, float]:
         return {}
 
 
-async def _run(args: argparse.Namespace) -> tuple[dict[str, dict[str, Any]], dict[str, float]]:
+async def _traced(collector: UsageCollector | None, name: str, coro):
+    if collector is not None:
+        collector.start_suite(name)
+    try:
+        return await coro
+    finally:
+        if collector is not None:
+            collector.end_suite(name)
+
+
+async def _run(
+    args: argparse.Namespace,
+    collector: UsageCollector | None = None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, float]]:
     payloads: dict[str, dict[str, Any]] = {}
     baseline: dict[str, float] = {}
 
     if args.suite in {"retrieval", "all"}:
         cases = load_cases(CASES_DIR / "retrieval.jsonl", RetrievalCase)
-        payloads["retrieval"] = await run_retrieval_suite(cases, repeat=args.repeat)
+        payloads["retrieval"] = await _traced(
+            collector,
+            "retrieval",
+            run_retrieval_suite(cases, repeat=args.repeat),
+        )
         baseline.update(_load_baseline("retrieval"))
 
     if args.suite in {"narrator", "all"}:
         cases = load_cases(CASES_DIR / "narrator.jsonl", NarratorCase)
-        payloads["narrator"] = await run_narrator_suite(
-            cases, repeat=args.narrator_repeat
+        payloads["narrator"] = await _traced(
+            collector,
+            "narrator",
+            run_narrator_suite(cases, repeat=args.narrator_repeat),
         )
         baseline.update(_load_baseline("narrator"))
 
     if args.suite in {"roleplay", "all"}:
         cases = load_cases(CASES_DIR / "roleplay.jsonl", RoleplayCase)
-        payloads["roleplay"] = await run_roleplay_suite(
-            cases, repeat=args.roleplay_repeat
+        payloads["roleplay"] = await _traced(
+            collector,
+            "roleplay",
+            run_roleplay_suite(cases, repeat=args.roleplay_repeat),
         )
         baseline.update(_load_baseline("roleplay"))
 
     if args.suite in {"consolidation", "all"}:
         cases = load_cases(CASES_DIR / "consolidation.jsonl", ConsolidationCase)
-        payloads["consolidation"] = await run_consolidation_suite(cases)
+        payloads["consolidation"] = await _traced(
+            collector, "consolidation", run_consolidation_suite(cases)
+        )
         baseline.update(_load_baseline("consolidation"))
 
     if args.suite in {"asymmetry", "all"}:
         cases = load_cases(CASES_DIR / "asymmetry.jsonl", AsymmetryCase)
-        payloads["asymmetry"] = await run_asymmetry_suite(cases)
+        payloads["asymmetry"] = await _traced(
+            collector, "asymmetry", run_asymmetry_suite(cases)
+        )
         baseline.update(_load_baseline("asymmetry"))
 
     if args.suite in {"leakage", "all"}:
         cases = load_cases(CASES_DIR / "leakage.jsonl", LeakageCase)
-        payloads["leakage"] = await run_leakage_suite(cases)
+        payloads["leakage"] = await _traced(
+            collector, "leakage", run_leakage_suite(cases)
+        )
         baseline.update(_load_baseline("leakage"))
 
     return payloads, baseline
@@ -375,9 +446,15 @@ def main() -> int:
     args = parser.parse_args()
 
     started_at = time.perf_counter()
-    payloads, baseline = asyncio.run(_run(args))
+    collector = UsageCollector()
+    token = set_call_recorder(collector.record)
+    try:
+        payloads, baseline = asyncio.run(_run(args, collector))
+    finally:
+        reset_call_recorder(token)
     elapsed = time.perf_counter() - started_at
     metadata = _run_metadata()
+    cost_payload = collector.aggregate()
 
     report_dir = args.report_dir or (
         REPORTS_DIR / datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -385,14 +462,16 @@ def main() -> int:
     report_dir.mkdir(parents=True, exist_ok=True)
     (report_dir / "result.json").write_text(
         json.dumps(
-            {"run": metadata, "suites": payloads},
+            {"run": metadata, "suites": payloads, "cost": cost_payload},
             ensure_ascii=False,
             indent=2,
             default=str,
         ),
         encoding="utf-8",
     )
-    (report_dir / "summary.md").write_text(_markdown(payloads, metadata), encoding="utf-8")
+    (report_dir / "summary.md").write_text(
+        _markdown(payloads, metadata, cost_payload), encoding="utf-8"
+    )
 
     if args.write_baseline:
         _dump_baseline(payloads)
@@ -408,6 +487,7 @@ def main() -> int:
             gate_failures,
             regression_failures,
             elapsed,
+            cost_payload=cost_payload,
         )
     )
     print(f" report: {report_dir}")

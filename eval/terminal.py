@@ -105,9 +105,45 @@ _METRIC_LABELS = {
     "balanced_score": "balanced",
     "admits_unknown_rate": "admits_unknown",
     "history_leak_rate": "history_leak",
+    "llm_calls": "llm_calls",
+    "llm_errors": "llm_errors",
+    "llm_requests": "llm_requests",
+    "llm_input_tokens": "llm_input_tokens",
+    "llm_output_tokens": "llm_output_tokens",
+    "llm_total_tokens": "llm_total_tokens",
+    "llm_cache_read_tokens": "llm_cache_read_tokens",
+    "llm_latency_p50": "llm_latency_p50",
+    "llm_latency_p95": "llm_latency_p95",
+    "llm_cost": "llm_cost",
+    "embedding_calls": "embedding_calls",
+    "embedding_errors": "embedding_errors",
+    "embedding_texts": "embedding_texts",
+    "embedding_chars": "embedding_chars",
+    "embedding_latency_p95": "embedding_latency_p95",
+    "rerank_calls": "rerank_calls",
+    "rerank_errors": "rerank_errors",
+    "rerank_docs": "rerank_docs",
+    "rerank_latency_p95": "rerank_latency_p95",
 }
 
-_COUNT_METRICS = {"prompt_leak_count", "forbidden_entity_hits"}
+_COUNT_METRICS = {
+    "prompt_leak_count",
+    "forbidden_entity_hits",
+    "llm_calls",
+    "llm_errors",
+    "llm_requests",
+    "llm_input_tokens",
+    "llm_output_tokens",
+    "llm_total_tokens",
+    "llm_cache_read_tokens",
+    "embedding_calls",
+    "embedding_errors",
+    "embedding_texts",
+    "embedding_chars",
+    "rerank_calls",
+    "rerank_errors",
+    "rerank_docs",
+}
 
 
 def _enable_windows_vt() -> None:
@@ -151,6 +187,8 @@ def _gate_ok(value: float, target: float, comparator: str) -> bool:
 def _fmt_value(value: Any, metric_name: str) -> str:
     if metric_name in _COUNT_METRICS:
         return str(int(round(float(value))))
+    if metric_name == "llm_cost":
+        return f"{float(value):.6f}"
     return f"{float(value):.4f}"
 
 
@@ -322,6 +360,7 @@ def render_terminal(
     gate_failures: list[str],
     regression_failures: list[str],
     elapsed_seconds: float,
+    cost_payload: dict[str, Any] | None = None,
 ) -> str:
     global _COLOR
     _enable_windows_vt()
@@ -369,8 +408,14 @@ def render_terminal(
     for failure in [*gate_failures, *regression_failures]:
         failed_metrics.add(failure.split(":", 1)[0].strip())
 
-    for suite, payload in payloads.items():
+    display_payloads = dict(payloads)
+    if cost_payload:
+        display_payloads["cost"] = cost_payload
+
+    for suite, payload in display_payloads.items():
         heading = f" [{suite}] n={payload.get('n_cases', 0)}"
+        if suite == "cost":
+            heading += " calls"
         if suite in {"retrieval", "narrator", "roleplay"}:
             repeat = int(payload.get("repeat", 1))
             heading += f" repeat={repeat}"
@@ -415,8 +460,38 @@ def render_terminal(
                 f"{_fmt_delta(delta, name):>11}  "
                 + _paint(f"{status:<6}", status_color)
             )
-        if not has_gate:
+        if not has_gate and suite != "cost":
             lines.append(_paint("   (no gate; report-only)", _DIM))
+
+    if cost_payload:
+        currency = cost_payload.get("currency", "")
+        configured = cost_payload.get("price_configured", False)
+        lines.append(
+            _paint(
+                f" cost currency={currency} price_configured={str(configured).lower()}",
+                _DIM,
+            )
+        )
+        breakdown = cost_payload.get("breakdown", [])
+        if breakdown:
+            lines.append(_paint(" LLM cost breakdown:", _BOLD))
+            for row in breakdown[:12]:
+                cost = row.get("cost")
+                cost_text = f"{cost}" if cost is not None else "n/a"
+                lines.append(
+                    "   {} / {} [{}] calls={} err={} in={} out={} cache={} cost={} p95={}s".format(
+                        row.get("suite") or "-",
+                        row.get("agent"),
+                        row.get("phase") or "-",
+                        row.get("calls"),
+                        row.get("errors", 0),
+                        row.get("input_tokens"),
+                        row.get("output_tokens"),
+                        row.get("cache_read_tokens"),
+                        cost_text,
+                        row.get("latency_p95"),
+                    )
+                )
 
     missed = _missed_cases(payloads)
     lines.append("")

@@ -29,3 +29,6 @@ jieba.cache
 # 评测产物（eval/baselines 需要入库，reports/临时沙箱不入库）
 eval/reports/
 eval/.sandbox/
+
+# Logfire 本地重试缓冲（临时目录不可写时会落到仓库根目录）
+logfire-retryer-*/

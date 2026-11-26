@@ -6,10 +6,12 @@
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 import httpx
 
+from repository.call_usage import record_call
 from repository.config import RERANK_REQUEST_TIMEOUT_SECONDS
 
 
@@ -28,14 +30,37 @@ def rerank(
     归一化：min-max 到 [0, 1]，与 BM25 处理方式一致。
     """
     documents = [c["content"] for c in candidates]
-    resp = httpx.post(
-        RERANK_API_URL,
-        headers={"Authorization": f"Bearer {RERANK_API_KEY}", "Content-Type": "application/json"},
-        json={"model": RERANK_MODEL, "query": query, "documents": documents, "top_n": top_n},
-        timeout=RERANK_REQUEST_TIMEOUT_SECONDS,
+    started = time.perf_counter()
+    try:
+        resp = httpx.post(
+            RERANK_API_URL,
+            headers={"Authorization": f"Bearer {RERANK_API_KEY}", "Content-Type": "application/json"},
+            json={"model": RERANK_MODEL, "query": query, "documents": documents, "top_n": top_n},
+            timeout=RERANK_REQUEST_TIMEOUT_SECONDS,
+        )
+        resp.raise_for_status()
+        results = resp.json()["results"]
+    except Exception as exc:
+        record_call(
+            kind="rerank",
+            model=RERANK_MODEL,
+            calls=1,
+            documents=len(documents),
+            text_chars=sum(len(text) for text in documents),
+            ok=False,
+            error=type(exc).__name__,
+            latency_seconds=round(time.perf_counter() - started, 4),
+        )
+        raise
+    record_call(
+        kind="rerank",
+        model=RERANK_MODEL,
+        calls=1,
+        documents=len(documents),
+        text_chars=sum(len(text) for text in documents),
+        ok=True,
+        latency_seconds=round(time.perf_counter() - started, 4),
     )
-    resp.raise_for_status()
-    results = resp.json()["results"]
     if not results:
         return []
 

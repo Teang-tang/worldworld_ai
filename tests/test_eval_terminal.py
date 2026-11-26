@@ -94,3 +94,43 @@ def test_render_terminal_marks_gate_failure():
 
     assert "RESULT: FAIL" in text
     assert "Gate failures:" in text
+
+
+def test_render_terminal_includes_cost_and_breakdown():
+    cost = {
+        "suite": "cost",
+        "n_cases": 2,
+        "metrics": {
+            "llm_calls": {"value": 2, "n": 1},
+            "llm_cost": {"value": 0.001234, "n": 1},
+            "llm_latency_p95": {"value": 1.2, "n": 1},
+            "suite_time.narrator": {"value": 1.5, "n": 1},
+        },
+        "breakdown": [
+            {
+                "suite": "narrator",
+                "agent": "narrator",
+                "phase": "agent_run",
+                "calls": 2,
+                "input_tokens": 100,
+                "output_tokens": 50,
+                "cache_read_tokens": 0,
+                "cost": 0.001234,
+                "latency_p50": 1.0,
+                "latency_p95": 1.2,
+            }
+        ],
+        "currency": "CNY",
+        "price_configured": True,
+    }
+
+    text = render_terminal(
+        _payloads(), _METADATA, _baseline(), [], [], 1.2, cost_payload=cost
+    )
+
+    assert "[cost]" in text
+    assert "llm_cost" in text
+    assert "0.001234" in text
+    assert "LLM cost breakdown:" in text
+    assert "narrator / narrator" in text
+    assert "CNY" in text
