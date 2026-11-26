@@ -94,6 +94,18 @@ class ConsolidationCase(BaseModel):
     note: str = ""
 
 
+class E2ECase(BaseModel):
+    """端到端用例：SSE 事件顺序/落盘，或存档导出导入往返。"""
+
+    id: str
+    suite: Literal["e2e"] = "e2e"
+    fixture: str = "wuxia_retrieval"
+    kind: Literal["sse", "save_load"]
+    agent: str = "shenqingwu"
+    input: str = ""
+    note: str = ""
+
+
 class MultiTurnCase(BaseModel):
     """多轮剧本：若干玩家输入 + 最后一个探针，整体评估连贯性与记忆。"""
 
@@ -155,6 +167,7 @@ AnyCase = (
     | ConsolidationCase
     | AsymmetryCase
     | MultiTurnCase
+    | E2ECase
     | LeakageCase
 )
 

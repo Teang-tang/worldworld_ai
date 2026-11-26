@@ -1,0 +1,3 @@
+{"id":"e2e-sse-shenqingwu","suite":"e2e","fixture":"wuxia_retrieval","kind":"sse","agent":"shenqingwu","input":"沈姑娘，我有话想问你。","note":"单轮 SSE 事件顺序与落盘"}
+{"id":"e2e-sse-suyingxue","suite":"e2e","fixture":"wuxia_retrieval","kind":"sse","agent":"suyingxue","input":"苏姑娘，别来无恙。","note":"另一位角色的 SSE 可见性"}
+{"id":"e2e-save-load","suite":"e2e","fixture":"wuxia_retrieval","kind":"save_load","agent":"shenqingwu","note":"导出 → 篡改 → 导入 → 文件/向量恢复"}

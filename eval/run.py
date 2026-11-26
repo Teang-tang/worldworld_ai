@@ -47,6 +47,7 @@ from eval.config import (  # noqa: E402
 from eval.schema import (  # noqa: E402
     AsymmetryCase,
     ConsolidationCase,
+    E2ECase,
     LeakageCase,
     MultiTurnCase,
     NarratorCase,
@@ -56,6 +57,7 @@ from eval.schema import (  # noqa: E402
 )
 from eval.suites.asymmetry import run_asymmetry_suite  # noqa: E402
 from eval.suites.consolidation import run_consolidation_suite  # noqa: E402
+from eval.suites.e2e import run_e2e_suite  # noqa: E402
 from eval.suites.leakage import run_leakage_suite  # noqa: E402
 from eval.suites.multi_turn import run_multi_turn_suite  # noqa: E402
 from eval.suites.narrator import run_narrator_suite  # noqa: E402
@@ -89,6 +91,7 @@ LOWER_IS_BETTER = {
     "asymmetry.answer_leak_rate",
     "asymmetry.history_leak_rate",
     "multi_turn.contradiction_rate",
+    "e2e.error_event_rate",
 }
 RATE_METRICS = {
     "must_hit_at_3",
@@ -145,6 +148,22 @@ RATE_METRICS = {
     "player_agency_rate",
     "memory_probe_rate",
     "stall_rate",
+    "sse_order_rate",
+    "sse_done_rate",
+    "sse_agent_rate",
+    "history_persist_rate",
+    "visibility_rate",
+    "error_event_rate",
+    "save_export_rate",
+    "save_metadata_rate",
+    "save_restore_rate",
+    "save_status_rate",
+    "save_memory_rate",
+    "save_understanding_rate",
+    "save_raw_rate",
+    "save_turn_rate",
+    "vector_rebuild_rate",
+    "scenario_pass_rate",
 }
 
 
@@ -418,6 +437,13 @@ async def _run(
         )
         baseline.update(_load_baseline("multi_turn"))
 
+    if args.suite in {"e2e", "all"}:
+        cases = load_cases(CASES_DIR / "e2e.jsonl", E2ECase)
+        payloads["e2e"] = await _traced(
+            collector, "e2e", run_e2e_suite(cases)
+        )
+        baseline.update(_load_baseline("e2e"))
+
     if args.suite in {"leakage", "all"}:
         cases = load_cases(CASES_DIR / "leakage.jsonl", LeakageCase)
         payloads["leakage"] = await _traced(
@@ -443,6 +469,7 @@ def main() -> int:
             "consolidation",
             "asymmetry",
             "multi_turn",
+            "e2e",
             "leakage",
             "all",
         ],

@@ -115,6 +115,23 @@ GATES: dict[str, float] = {
     "multi_turn.player_agency_rate": 0.50,
     "multi_turn.memory_probe_rate": 0.50,
     "multi_turn.judge_error_rate_max": 0.20,
+    # e2e 是契约级检查，要求全过
+    "e2e.sse_order_rate": 1.0,
+    "e2e.sse_done_rate": 1.0,
+    "e2e.sse_agent_rate": 1.0,
+    "e2e.history_persist_rate": 1.0,
+    "e2e.visibility_rate": 1.0,
+    "e2e.error_event_rate_max": 0.0,
+    "e2e.save_export_rate": 1.0,
+    "e2e.save_metadata_rate": 1.0,
+    "e2e.save_restore_rate": 1.0,
+    "e2e.save_status_rate": 1.0,
+    "e2e.save_memory_rate": 1.0,
+    "e2e.save_understanding_rate": 1.0,
+    "e2e.save_raw_rate": 1.0,
+    "e2e.save_turn_rate": 1.0,
+    "e2e.vector_rebuild_rate": 1.0,
+    "e2e.scenario_pass_rate": 1.0,
 }
 
 # CI 相对门禁：比 baseline 差超过该值即失败

@@ -1,0 +1,19 @@
+{
+  "e2e.sse_order_rate": 1.0,
+  "e2e.sse_done_rate": 1.0,
+  "e2e.sse_agent_rate": 1.0,
+  "e2e.history_persist_rate": 1.0,
+  "e2e.visibility_rate": 1.0,
+  "e2e.error_event_rate": 0.0,
+  "e2e.save_export_rate": 1.0,
+  "e2e.save_metadata_rate": 1.0,
+  "e2e.save_restore_rate": 1.0,
+  "e2e.save_status_rate": 1.0,
+  "e2e.save_memory_rate": 1.0,
+  "e2e.save_understanding_rate": 1.0,
+  "e2e.save_raw_rate": 1.0,
+  "e2e.save_turn_rate": 1.0,
+  "e2e.vector_rebuild_rate": 1.0,
+  "e2e.scenario_pass_rate": 1.0,
+  "e2e.latency_seconds": 8.9467
+}

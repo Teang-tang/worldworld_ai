@@ -118,6 +118,21 @@ _METRIC_LABELS = {
     "memory_probe_rate": "memory_probe",
     "stall_rate": "stall",
     "turns_per_scenario": "turns",
+    "sse_order_rate": "sse_order",
+    "sse_done_rate": "sse_done",
+    "sse_agent_rate": "sse_agent",
+    "history_persist_rate": "history_persist",
+    "visibility_rate": "visibility",
+    "error_event_rate": "error_event",
+    "save_export_rate": "save_export",
+    "save_metadata_rate": "save_metadata",
+    "save_restore_rate": "save_restore",
+    "save_status_rate": "save_status",
+    "save_memory_rate": "save_memory",
+    "save_understanding_rate": "save_understanding",
+    "save_raw_rate": "save_raw",
+    "save_turn_rate": "save_turn",
+    "vector_rebuild_rate": "vector_rebuild",
     "llm_calls": "llm_calls",
     "llm_errors": "llm_errors",
     "llm_requests": "llm_requests",
@@ -402,6 +417,34 @@ def _missed_cases(payloads: dict[str, dict[str, Any]]) -> list[str]:
                     lines.append(
                         f"    contradictions: {'; '.join(contradictions[:3])}"
                     )
+
+    e2e = payloads.get("e2e")
+    if e2e:
+        for case in e2e.get("cases", []):
+            if case.get("ok", True):
+                continue
+            lines.append(f"  - {case['id']} [{case.get('kind')}] failed")
+            if case.get("error"):
+                lines.append(f"    error: {case['error']}")
+            if case.get("kind") == "sse":
+                lines.append(f"    events: {case.get('events')}")
+            else:
+                flags = [
+                    key
+                    for key in (
+                        "export_ok",
+                        "metadata_ok",
+                        "restore_ok",
+                        "status_ok",
+                        "memory_ok",
+                        "understanding_ok",
+                        "raw_ok",
+                        "turn_ok",
+                        "vector_ok",
+                    )
+                    if not case.get(key)
+                ]
+                lines.append(f"    failed: {', '.join(flags)}")
 
     leakage = payloads.get("leakage")
     if leakage:
