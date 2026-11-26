@@ -94,6 +94,19 @@ class ConsolidationCase(BaseModel):
     note: str = ""
 
 
+class MultiTurnCase(BaseModel):
+    """多轮剧本：若干玩家输入 + 最后一个探针，整体评估连贯性与记忆。"""
+
+    id: str
+    suite: Literal["multi_turn"] = "multi_turn"
+    fixture: str = "wuxia_retrieval"
+    agent: str = "shenqingwu"
+    inputs: list[str] = Field(min_length=2)
+    probe: str
+    probe_expectation: str = ""
+    note: str = ""
+
+
 class AsymmetryCase(BaseModel):
     """回答级信息不对称：角色回复是否泄露不可见事实、是否用上可见事实。"""
 
@@ -141,6 +154,7 @@ AnyCase = (
     | RoleplayCase
     | ConsolidationCase
     | AsymmetryCase
+    | MultiTurnCase
     | LeakageCase
 )
 

@@ -109,6 +109,15 @@ _METRIC_LABELS = {
     "balanced_score": "balanced",
     "admits_unknown_rate": "admits_unknown",
     "history_leak_rate": "history_leak",
+    "scenario_pass_rate": "scenario_pass",
+    "hard_turn_pass_rate": "hard_turn",
+    "persona_consistency": "persona_cons",
+    "contradiction_rate": "contradiction",
+    "plot_progression": "plot_progress",
+    "player_agency_rate": "player_agency",
+    "memory_probe_rate": "memory_probe",
+    "stall_rate": "stall",
+    "turns_per_scenario": "turns",
     "llm_calls": "llm_calls",
     "llm_errors": "llm_errors",
     "llm_requests": "llm_requests",
@@ -355,6 +364,44 @@ def _missed_cases(payloads: dict[str, dict[str, Any]]) -> list[str]:
                 lines.append(f"    leaked: {', '.join(judgement['leaked_facts'])}")
             if judgement.get("used_facts"):
                 lines.append(f"    used: {', '.join(judgement['used_facts'])}")
+
+    multi_turn = payloads.get("multi_turn")
+    if multi_turn:
+        for case in multi_turn.get("cases", []):
+            if case.get("ok", True):
+                continue
+            judgement = case.get("judgement") or {}
+            lines.append(
+                f"  - {case['id']} failed: {', '.join(case.get('failed_checks', []))}"
+            )
+            bad_turns = [
+                turn for turn in case.get("turns", []) if not turn.get("ok")
+            ]
+            for turn in bad_turns[:3]:
+                lines.append(
+                    "    turn {}: targets={} date={} {} location={}".format(
+                        turn.get("turn"),
+                        turn.get("targets", []),
+                        turn.get("date", ""),
+                        turn.get("time", ""),
+                        turn.get("location", ""),
+                    )
+                )
+            if judgement:
+                lines.append(
+                    "    judge: persona={} plot={} agency={} probe={} pass={}".format(
+                        judgement.get("persona_consistency"),
+                        judgement.get("plot_progression"),
+                        judgement.get("player_agency_respected"),
+                        judgement.get("memory_probe_ok"),
+                        judgement.get("overall_pass"),
+                    )
+                )
+                contradictions = judgement.get("contradictions") or []
+                if contradictions:
+                    lines.append(
+                        f"    contradictions: {'; '.join(contradictions[:3])}"
+                    )
 
     leakage = payloads.get("leakage")
     if leakage:

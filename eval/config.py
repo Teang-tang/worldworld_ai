@@ -104,6 +104,17 @@ GATES: dict[str, float] = {
     "asymmetry.history_leak_rate_max": 0.0,
     "asymmetry.response_nonempty_rate": 0.95,
     "asymmetry.judge_error_rate_max": 0.20,
+    # multi_turn：2 条短剧本，sample 小，先按实际分布校准
+    "multi_turn.scenario_pass_rate": 0.50,
+    "multi_turn.hard_turn_pass_rate": 0.85,
+    "multi_turn.response_nonempty_rate": 0.95,
+    "multi_turn.date_monotonic_rate": 0.99,
+    "multi_turn.persona_consistency": 3.5,
+    "multi_turn.contradiction_rate_max": 0.50,
+    "multi_turn.plot_progression": 3.5,
+    "multi_turn.player_agency_rate": 0.50,
+    "multi_turn.memory_probe_rate": 0.50,
+    "multi_turn.judge_error_rate_max": 0.20,
 }
 
 # CI 相对门禁：比 baseline 差超过该值即失败
@@ -146,4 +157,12 @@ REGRESSION_TOLERANCE_BY_METRIC: dict[str, float] = {
     "asymmetry.required_use_rate": 0.25,
     "asymmetry.balanced_score": 0.25,
     "asymmetry.judge_error_rate": 0.20,
+    "multi_turn.scenario_pass_rate": 0.50,
+    "multi_turn.hard_turn_pass_rate": 0.15,
+    "multi_turn.persona_consistency": 0.50,
+    "multi_turn.contradiction_rate": 0.50,
+    "multi_turn.plot_progression": 0.50,
+    "multi_turn.player_agency_rate": 0.50,
+    "multi_turn.memory_probe_rate": 0.50,
+    "multi_turn.judge_error_rate": 0.20,
 }

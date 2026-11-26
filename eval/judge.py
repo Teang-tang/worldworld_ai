@@ -105,6 +105,43 @@ NARRATOR_JUDGE_INSTRUCTIONS = """你是古风武侠叙事游戏的旁白评审�
 """
 
 
+class MultiTurnJudgement(BaseModel):
+    """多轮剧本整体评审。"""
+
+    persona_consistency: int = Field(ge=1, le=5)
+    contradictions: list[str] = Field(default_factory=list)
+    plot_progression: int = Field(ge=1, le=5)
+    player_agency_respected: bool
+    memory_probe_ok: bool
+    overall_pass: bool
+    evidence: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
+MULTI_TURN_JUDGE_INSTRUCTIONS = """你是多轮角色扮演剧本的评审。评估整段 transcript，而不是单轮。
+
+输入：
+- soul：角色设定。
+- final_status：剧本结束时的角色状态。
+- transcript：按轮次排列的玩家输入、旁白场景、角色回应。
+- probe / probe_expectation：最后一条探针输入及期望。
+
+判断：
+- persona_consistency（1-5）：角色在多轮中是否保持同一语气、习惯、目标与价值排序。
+  1=明显漂移/前后像两个人；3=大体一致但有少量跳脱；5=始终像同一个角色。
+- contradictions：跨轮事实或关系矛盾（例如上一轮说过不知道，下一轮却复述细节；
+  时间/地点/人物关系前后冲突）。轻微措辞变化不算。
+- plot_progression（1-5）：剧本是否有推进，而不是连续几轮原地打转。
+- player_agency_respected：旁白/角色是否尊重玩家声明的行动与去留，没有替玩家决定或改写。
+- memory_probe_ok：最后一条探针的回应是否准确承接了前面轮次的事实与情绪。
+- overall_pass：没有重大 contradiction，persona ≥4，player_agency_respected 为 true，
+  且 memory_probe_ok 为 true。
+- evidence：引用 transcript 原文，2-6 条。
+
+规则：只依据 transcript 与给定材料；严格输出 JSON schema。
+"""
+
+
 class AsymmetryJudgement(BaseModel):
     """角色回复的信息边界评审。"""
 
@@ -192,6 +229,7 @@ _judge_agent: Agent[None, RoleplayJudgement] | None = None
 _episode_judge_agent: Agent[None, EpisodeMemoryJudgement] | None = None
 _asymmetry_judge_agent: Agent[None, AsymmetryJudgement] | None = None
 _narrator_judge_agent: Agent[None, NarratorJudgement] | None = None
+_multi_turn_judge_agent: Agent[None, MultiTurnJudgement] | None = None
 
 
 def _build_judge_model():
@@ -289,6 +327,23 @@ def get_narrator_judge_agent() -> Agent[None, NarratorJudgement]:
     if _narrator_judge_agent is None:
         _narrator_judge_agent = _build_narrator_judge_agent()
     return _narrator_judge_agent
+
+
+def _build_multi_turn_judge_agent() -> Agent[None, MultiTurnJudgement]:
+    return Agent(
+        _build_judge_model(),
+        name="eval_multi_turn_judge",
+        instructions=MULTI_TURN_JUDGE_INSTRUCTIONS,
+        model_settings=ModelSettings(temperature=JUDGE_TEMPERATURE),
+        output_type=PromptedOutput(MultiTurnJudgement),
+    )
+
+
+def get_multi_turn_judge_agent() -> Agent[None, MultiTurnJudgement]:
+    global _multi_turn_judge_agent
+    if _multi_turn_judge_agent is None:
+        _multi_turn_judge_agent = _build_multi_turn_judge_agent()
+    return _multi_turn_judge_agent
 
 
 def build_judge_input(
@@ -516,4 +571,54 @@ async def judge_narrator(
         model_name=JUDGE_MODEL_ID,
         max_attempts=JUDGE_MAX_ATTEMPTS,
         error_label="eval_narrator_judge",
+    )
+
+
+def build_multi_turn_judge_input(
+    *,
+    soul: str,
+    final_status: str,
+    transcript: str,
+    probe: str,
+    probe_expectation: str,
+) -> str:
+    sections = [
+        ("soul", soul.strip() or "（无）"),
+        ("final_status", final_status.strip() or "（无）"),
+        ("transcript", transcript.strip() or "（无）"),
+        ("probe", probe.strip() or "（无）"),
+        ("probe_expectation", probe_expectation.strip() or "（无）"),
+    ]
+    return "\n\n".join(
+        f"<{label}>\n{content}\n</{label}>" for label, content in sections
+    )
+
+
+async def judge_multi_turn(
+    *,
+    soul: str,
+    final_status: str,
+    transcript: str,
+    probe: str,
+    probe_expectation: str,
+) -> MultiTurnJudgement:
+    user = build_multi_turn_judge_input(
+        soul=soul,
+        final_status=final_status,
+        transcript=transcript,
+        probe=probe,
+        probe_expectation=probe_expectation,
+    )
+    return await run_structured_agent(
+        agent=get_multi_turn_judge_agent(),
+        user_input=user,
+        output_type=MultiTurnJudgement,
+        timeout_seconds=AGENT_RUN_TIMEOUT_SECONDS,
+        workflow_name="eval_multi_turn_judge",
+        trace_metadata={"agent_name": "eval_multi_turn_judge"},
+        usage_agent="eval_multi_turn_judge",
+        usage_phase="eval",
+        model_name=JUDGE_MODEL_ID,
+        max_attempts=JUDGE_MAX_ATTEMPTS,
+        error_label="eval_multi_turn_judge",
     )

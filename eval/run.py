@@ -48,6 +48,7 @@ from eval.schema import (  # noqa: E402
     AsymmetryCase,
     ConsolidationCase,
     LeakageCase,
+    MultiTurnCase,
     NarratorCase,
     RetrievalCase,
     RoleplayCase,
@@ -56,6 +57,7 @@ from eval.schema import (  # noqa: E402
 from eval.suites.asymmetry import run_asymmetry_suite  # noqa: E402
 from eval.suites.consolidation import run_consolidation_suite  # noqa: E402
 from eval.suites.leakage import run_leakage_suite  # noqa: E402
+from eval.suites.multi_turn import run_multi_turn_suite  # noqa: E402
 from eval.suites.narrator import run_narrator_suite  # noqa: E402
 from eval.suites.retrieval import run_retrieval_suite  # noqa: E402
 from eval.suites.roleplay import run_roleplay_suite  # noqa: E402
@@ -86,6 +88,7 @@ LOWER_IS_BETTER = {
     "consolidation.generation_error_rate",
     "asymmetry.answer_leak_rate",
     "asymmetry.history_leak_rate",
+    "multi_turn.contradiction_rate",
 }
 RATE_METRICS = {
     "must_hit_at_3",
@@ -136,6 +139,12 @@ RATE_METRICS = {
     "required_use_rate",
     "admits_unknown_rate",
     "history_leak_rate",
+    "scenario_pass_rate",
+    "hard_turn_pass_rate",
+    "contradiction_rate",
+    "player_agency_rate",
+    "memory_probe_rate",
+    "stall_rate",
 }
 
 
@@ -402,6 +411,13 @@ async def _run(
         )
         baseline.update(_load_baseline("asymmetry"))
 
+    if args.suite in {"multi_turn", "all"}:
+        cases = load_cases(CASES_DIR / "multi_turn.jsonl", MultiTurnCase)
+        payloads["multi_turn"] = await _traced(
+            collector, "multi_turn", run_multi_turn_suite(cases)
+        )
+        baseline.update(_load_baseline("multi_turn"))
+
     if args.suite in {"leakage", "all"}:
         cases = load_cases(CASES_DIR / "leakage.jsonl", LeakageCase)
         payloads["leakage"] = await _traced(
@@ -426,6 +442,7 @@ def main() -> int:
             "roleplay",
             "consolidation",
             "asymmetry",
+            "multi_turn",
             "leakage",
             "all",
         ],

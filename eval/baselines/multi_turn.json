@@ -1,0 +1,15 @@
+{
+  "multi_turn.scenario_pass_rate": 1.0,
+  "multi_turn.hard_turn_pass_rate": 1.0,
+  "multi_turn.response_nonempty_rate": 1.0,
+  "multi_turn.date_monotonic_rate": 1.0,
+  "multi_turn.persona_consistency": 5.0,
+  "multi_turn.contradiction_rate": 0.0,
+  "multi_turn.plot_progression": 4.5,
+  "multi_turn.player_agency_rate": 1.0,
+  "multi_turn.memory_probe_rate": 1.0,
+  "multi_turn.stall_rate": 1.0,
+  "multi_turn.judge_error_rate": 0.0,
+  "multi_turn.judge_latency_seconds": 5.2605,
+  "multi_turn.turns_per_scenario": 4.0
+}
