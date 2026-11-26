@@ -66,11 +66,52 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
     ]
 
 
-def _fixture_context(fixture: str, agent: str) -> str:
+def _fixture_memories(fixture: str, agent: str) -> str:
+    base = EVAL_DIR / "fixtures" / fixture / "characters" / agent
+    memory_lines: list[str] = []
+    memory_path = base / "memory.jsonl"
+    if memory_path.exists():
+        for line in memory_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            memory_lines.append(
+                f"- [{record.get('date', '')}] {record.get('title', '')}：{record.get('content', '')}"
+            )
+    understanding_lines: list[str] = []
+    understanding_path = base / "understanding.jsonl"
+    if understanding_path.exists():
+        for line in understanding_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            understanding_lines.append(
+                f"- {record.get('subject', '')}：{record.get('content', '')}"
+            )
+    return (
+        "<memories>\n"
+        + ("\n".join(memory_lines) if memory_lines else "（无）")
+        + "\n</memories>\n\n<understandings>\n"
+        + ("\n".join(understanding_lines) if understanding_lines else "（无）")
+        + "\n</understandings>"
+    )
+
+
+def _fixture_context(
+    fixture: str,
+    agent: str,
+    *,
+    include_memories: bool = False,
+) -> str:
     base = EVAL_DIR / "fixtures" / fixture / "characters" / agent
     soul = (base / "soul.md").read_text(encoding="utf-8") if (base / "soul.md").exists() else ""
     status = (base / "status.md").read_text(encoding="utf-8") if (base / "status.md").exists() else ""
-    return f"<soul>\n{soul.strip()}\n</soul>\n\n<status>\n{status.strip()}\n</status>"
+    parts = [
+        f"<soul>\n{soul.strip()}\n</soul>\n\n<status>\n{status.strip()}\n</status>"
+    ]
+    if include_memories:
+        parts.append(_fixture_memories(fixture, agent))
+    return "\n\n".join(parts)
 
 
 def _narrator_context(fixture: str, output: dict[str, Any]) -> str:
@@ -137,7 +178,9 @@ def _roleplay_sample(case: dict[str, Any], case_spec: dict[str, Any]) -> dict[st
         "sample_id": f"roleplay:{case['id']}",
         "suite": "roleplay",
         "case_id": case["id"],
-        "context": _fixture_context(case_spec["fixture"], case_spec["agent"]),
+        "context": _fixture_context(
+            case_spec["fixture"], case_spec["agent"], include_memories=True
+        ),
         "input": case["input"],
         "candidate": case["last"]["response"],
         "items": items,
@@ -178,7 +221,9 @@ def _multi_turn_sample(case: dict[str, Any], case_spec: dict[str, Any]) -> dict[
         "sample_id": f"multi_turn:{case['id']}",
         "suite": "multi_turn",
         "case_id": case["id"],
-        "context": _fixture_context(case_spec["fixture"], case_spec["agent"]),
+        "context": _fixture_context(
+            case_spec["fixture"], case_spec["agent"], include_memories=True
+        ),
         "input": f"probe: {case['probe']}\n\nexpectation: {case.get('probe_expectation', '')}",
         "candidate": case["transcript"],
         "items": {
