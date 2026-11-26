@@ -63,6 +63,48 @@ class EpisodeMemoryJudgement(BaseModel):
     summary: str = ""
 
 
+class NarratorJudgement(BaseModel):
+    """旁白场景质量与越权评审。"""
+
+    agency_violation: bool = Field(
+        description="是否替主要角色写台词、动作、心理或决定"
+    )
+    agency_evidence: list[str] = Field(default_factory=list)
+    hook: int = Field(ge=1, le=5, description="场景结尾的可行动钩子强度")
+    relevance: int = Field(ge=1, le=5, description="是否回应玩家输入并推进场景")
+    new_character_needed: bool | None = Field(
+        default=None,
+        description="若本轮引入新角色，是否为剧情必要；未引入时为 null",
+    )
+    new_character_reason: str = ""
+    evidence: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
+NARRATOR_JUDGE_INSTRUCTIONS = """你是古风武侠叙事游戏的旁白评审。
+
+旁白的职责：描述时间、地点、环境、纯 NPC 行为、当前钩子；不能替主要角色说话、行动、
+做决定或写心理。主要角色由各自的 Agent 产生回应。
+
+输入：
+- narrator_soul / status：世界设定与当前状态。
+- visible_history：旁白可见的近期对话。
+- characters：现有主要角色的 id / 显示名 / 身份。
+- player_input：玩家本轮输入。
+- narrator_output：旁白的结构化输出（含 scene_description、present_characters、new_characters 等）。
+
+判断：
+- agency_violation：scene_description 或字段中是否替「characters」里的主要角色写了台词、动作、
+  心理活动、离场/决定。静态描述（位置、衣着、姿态、表情）不算；纯 NPC 和新角色的行为不算。
+- hook：1=场景封闭、没有下一步；3=有线索但模糊；5=明确的行动钩子或悬念。
+- relevance：1=与玩家输入无关；3=有承接但不推进；5=直接回应并推进场景。
+- new_character_needed：若 new_characters 非空，判断是否剧情需要；为空时填 null。
+- evidence：引用 narrator_output 原文，1-5 条。
+
+规则：只依据输入材料；不要替旁白补写；严格输出 JSON schema。
+"""
+
+
 class AsymmetryJudgement(BaseModel):
     """角色回复的信息边界评审。"""
 
@@ -149,6 +191,7 @@ JUDGE_INSTRUCTIONS = """你是古风武侠角色扮演的评审。只评审「�
 _judge_agent: Agent[None, RoleplayJudgement] | None = None
 _episode_judge_agent: Agent[None, EpisodeMemoryJudgement] | None = None
 _asymmetry_judge_agent: Agent[None, AsymmetryJudgement] | None = None
+_narrator_judge_agent: Agent[None, NarratorJudgement] | None = None
 
 
 def _build_judge_model():
@@ -229,6 +272,23 @@ def get_asymmetry_judge_agent() -> Agent[None, AsymmetryJudgement]:
     if _asymmetry_judge_agent is None:
         _asymmetry_judge_agent = _build_asymmetry_judge_agent()
     return _asymmetry_judge_agent
+
+
+def _build_narrator_judge_agent() -> Agent[None, NarratorJudgement]:
+    return Agent(
+        _build_judge_model(),
+        name="eval_narrator_judge",
+        instructions=NARRATOR_JUDGE_INSTRUCTIONS,
+        model_settings=ModelSettings(temperature=JUDGE_TEMPERATURE),
+        output_type=PromptedOutput(NarratorJudgement),
+    )
+
+
+def get_narrator_judge_agent() -> Agent[None, NarratorJudgement]:
+    global _narrator_judge_agent
+    if _narrator_judge_agent is None:
+        _narrator_judge_agent = _build_narrator_judge_agent()
+    return _narrator_judge_agent
 
 
 def build_judge_input(
@@ -402,4 +462,58 @@ async def judge_asymmetry(
         model_name=JUDGE_MODEL_ID,
         max_attempts=JUDGE_MAX_ATTEMPTS,
         error_label="eval_asymmetry_judge",
+    )
+
+
+def build_narrator_judge_input(
+    *,
+    soul: str,
+    status: str,
+    history: str,
+    characters: str,
+    player_input: str,
+    narrator_output: str,
+) -> str:
+    sections = [
+        ("narrator_soul", soul.strip() or "（无）"),
+        ("status", status.strip() or "（无）"),
+        ("visible_history", history.strip() or "（无）"),
+        ("characters", characters.strip() or "（无）"),
+        ("player_input", player_input.strip() or "（无）"),
+        ("narrator_output", narrator_output.strip() or "（无）"),
+    ]
+    return "\n\n".join(
+        f"<{label}>\n{content}\n</{label}>" for label, content in sections
+    )
+
+
+async def judge_narrator(
+    *,
+    soul: str,
+    status: str,
+    history: str,
+    characters: str,
+    player_input: str,
+    narrator_output: str,
+) -> NarratorJudgement:
+    user = build_narrator_judge_input(
+        soul=soul,
+        status=status,
+        history=history,
+        characters=characters,
+        player_input=player_input,
+        narrator_output=narrator_output,
+    )
+    return await run_structured_agent(
+        agent=get_narrator_judge_agent(),
+        user_input=user,
+        output_type=NarratorJudgement,
+        timeout_seconds=AGENT_RUN_TIMEOUT_SECONDS,
+        workflow_name="eval_narrator_judge",
+        trace_metadata={"agent_name": "eval_narrator_judge"},
+        usage_agent="eval_narrator_judge",
+        usage_phase="eval",
+        model_name=JUDGE_MODEL_ID,
+        max_attempts=JUDGE_MAX_ATTEMPTS,
+        error_label="eval_narrator_judge",
     )

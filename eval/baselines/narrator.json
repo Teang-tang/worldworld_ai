@@ -9,9 +9,15 @@
   "narrator.location_hit_rate": 1.0,
   "narrator.date_forward_rate": 1.0,
   "narrator.time_forward_rate": 1.0,
-  "narrator.new_character_fp_rate": 0.25,
+  "narrator.new_character_fp_rate": 0.0,
   "narrator.scene_nonempty_rate": 1.0,
   "narrator.character_voice_rate": 0.0,
-  "narrator.latency_seconds": 6.4848,
-  "narrator.scene_chars": 98.25
+  "narrator.agency_violation_rate": 0.125,
+  "narrator.hook_rate": 0.375,
+  "narrator.relevance_score": 4.25,
+  "narrator.new_character_justified_rate": 1.0,
+  "narrator.judge_error_rate": 0.0,
+  "narrator.judge_latency_seconds": 4.2003,
+  "narrator.latency_seconds": 6.5706,
+  "narrator.scene_chars": 88.0
 }

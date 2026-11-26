@@ -14,8 +14,10 @@ from typing import Any
 from app.agent_factory import reload_conversation_agent
 from app.narrator_service import narrator_service
 from app.proactivity import _time_hour
+from app.prompt_builder import build_characters_block, build_history_transcript
 from eval import metrics
 from eval.config import FIXTURES_DIR
+from eval.judge import judge_narrator
 from eval.sandbox import runtime_sandbox
 from eval.schema import NarratorCase
 from models.character import get_display_name
@@ -173,6 +175,10 @@ async def _run_case(case: NarratorCase, repeat: int) -> dict[str, Any]:
             reload_conversation_agent("narrator")
             _, current_day, current_hour = _current_time_context()
             names = _character_names()
+            narrator_soul = read_agent_file("narrator", "soul.md")
+            narrator_status = read_agent_file("narrator", "status.md")
+            history, _ = build_history_transcript("narrator", case.raw_messages)
+            characters = build_characters_block(tag="characters")
 
             started = time.perf_counter()
             error = ""
@@ -185,18 +191,38 @@ async def _run_case(case: NarratorCase, repeat: int) -> dict[str, Any]:
                 error = f"{type(exc).__name__}: {exc}"
             latency = time.perf_counter() - started
 
-            runs.append(
-                _evaluate_run(
-                    case,
-                    output,
-                    is_valid,
-                    current_day,
-                    current_hour,
-                    latency,
-                    names,
-                    error,
-                )
+            judgement = None
+            judge_error = ""
+            judge_latency = 0.0
+            if output is not None:
+                judge_started = time.perf_counter()
+                try:
+                    judgement = await judge_narrator(
+                        soul=narrator_soul,
+                        status=narrator_status,
+                        history=history,
+                        characters=characters,
+                        player_input=case.input,
+                        narrator_output=output.model_dump_json(indent=2),
+                    )
+                except Exception as exc:
+                    judge_error = f"{type(exc).__name__}: {exc}"
+                judge_latency = time.perf_counter() - judge_started
+
+            run = _evaluate_run(
+                case,
+                output,
+                is_valid,
+                current_day,
+                current_hour,
+                latency,
+                names,
+                error,
             )
+            run["judgement"] = judgement.model_dump() if judgement is not None else {}
+            run["judge_error"] = judge_error
+            run["judge_latency_seconds"] = round(judge_latency, 3)
+            runs.append(run)
 
     failed = sorted(
         key
@@ -219,6 +245,13 @@ async def _run_case(case: NarratorCase, repeat: int) -> dict[str, Any]:
         failed.append("new_character_fp")
     if any(run["character_voice"] for run in runs):
         failed.append("character_voice")
+    if any(
+        run.get("judgement", {}).get("agency_violation")
+        for run in runs
+    ):
+        failed.append("narrator_agency")
+    if any(run.get("judge_error") for run in runs):
+        failed.append("judge_error")
 
     return {
         "id": case.id,
@@ -264,6 +297,10 @@ def _aggregate(case_results: list[dict[str, Any]], repeat: int) -> dict[str, Any
         for case in case_results
         if case["forbid_new_characters"]
     ]
+    judged = [run["judgement"] for run in runs if run.get("judgement")]
+    new_character_judged = [
+        judgement for judgement in judged if judgement.get("new_character_needed") is not None
+    ]
 
     return {
         "suite": "narrator",
@@ -300,6 +337,28 @@ def _aggregate(case_results: list[dict[str, Any]], repeat: int) -> dict[str, Any
             ).to_dict(),
             "character_voice_rate": metrics.rate(
                 "character_voice_rate", [bool(run["character_voice"]) for run in runs]
+            ).to_dict(),
+            "agency_violation_rate": metrics.rate(
+                "agency_violation_rate",
+                [bool(j["agency_violation"]) for j in judged],
+            ).to_dict(),
+            "hook_rate": metrics.rate(
+                "hook_rate", [int(j["hook"]) >= 4 for j in judged]
+            ).to_dict(),
+            "relevance_score": metrics.mean(
+                "relevance_score", [float(j["relevance"]) for j in judged]
+            ).to_dict(),
+            "new_character_justified_rate": metrics.rate(
+                "new_character_justified_rate",
+                [bool(j["new_character_needed"]) for j in new_character_judged],
+            ).to_dict(),
+            "judge_error_rate": metrics.rate(
+                "judge_error_rate",
+                [bool(run["judge_error"]) for run in runs],
+            ).to_dict(),
+            "judge_latency_seconds": metrics.mean(
+                "judge_latency_seconds",
+                [float(run["judge_latency_seconds"]) for run in runs],
             ).to_dict(),
             "latency_seconds": metrics.mean(
                 "latency_seconds", [float(run["latency_seconds"]) for run in runs]

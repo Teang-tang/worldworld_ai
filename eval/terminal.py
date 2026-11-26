@@ -63,6 +63,10 @@ _METRIC_LABELS = {
     "new_character_fp_rate": "new_char_fp",
     "scene_nonempty_rate": "scene_nonempty",
     "character_voice_rate": "character_voice",
+    "agency_violation_rate": "agency_violation",
+    "hook_rate": "hook_pass",
+    "relevance_score": "relevance",
+    "new_character_justified_rate": "new_char_ok",
     "latency_seconds": "latency_s",
     "scene_chars": "scene_chars",
     "response_nonempty_rate": "response_nonempty",
@@ -268,6 +272,19 @@ def _missed_cases(payloads: dict[str, dict[str, Any]]) -> list[str]:
                 lines.append(f"    expect targets: {', '.join(case['expect_targets'])}")
             if case.get("expect_location_contains"):
                 lines.append(f"    expect location: {case['expect_location_contains']}")
+            judgement = last.get("judgement") or {}
+            if judgement:
+                lines.append(
+                    "    judge: hook={} relevance={} agency={} new_char_needed={}".format(
+                        judgement.get("hook"),
+                        judgement.get("relevance"),
+                        judgement.get("agency_violation"),
+                        judgement.get("new_character_needed"),
+                    )
+                )
+                evidence = judgement.get("agency_evidence") or []
+                if evidence:
+                    lines.append(f"    agency evidence: {'; '.join(evidence[:3])}")
 
     roleplay = payloads.get("roleplay")
     if roleplay:
