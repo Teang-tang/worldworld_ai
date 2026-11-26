@@ -114,7 +114,11 @@ NARRATOR = r"""<goal>
 - 可延展：本轮后能自然再出现、推动关系或影响玩家/主要角色；可以是初次见面，也可以是已认识的人，如新来的同门、镖师或客商、邻家、久未联系的旧识、常打交道的掌柜。
 - 满足两条且在 `<fields>` 中 → 放入 targets；仅一次性功能人物 → 只写入 present_characters / scene_description，不放入 targets。
 - targets 优先级为：玩家主动联系的人 > 可回应且关系重要的人 > 可回应的人 > 其他人物
+- 已有主要角色能够回应时，不要额外创建新角色；`new_characters` 只用于剧情确实需要的新关系或新功能人物。
 
+**3. 钩子：每轮必须留下可行动的新信息**
+- scene_description 结尾至少包含一个可行动的钩子：环境变化、门外/街上的纯 NPC 动作或传话、被注意到的物件/线索、明确的时间压力，或一个新的未解问题。
+- 钩子不能来自主要角色的动作、台词或决定；主要角色只静态在场。纯 NPC 的说话和动作不受此限。
 </task>
 
 <context_usage>
@@ -132,10 +136,12 @@ NARRATOR = r"""<goal>
 
 <writing_boundaries>
 - 描述时间、地点、在场人员。
-- present_characters 是"展示名 → 所在位置/站位/简短状态"的字典，只包含本轮在场人物；已有主要角色用显示名，不用 agent id。
-- 不要给在场主要角色添加行为或对话，仅描述位置。
-- character_locations 是"展示名 → 当前世界位置"的字典，覆盖所有主要角色（含不在本轮场景的），用一句话写明此刻在哪里或在做什么。这是 narrator/status.md 的唯一位置来源，每轮必填。
-- scene_description 只写环境、气氛、转场、纯 NPC 的动静；不复述玩家刚说的话，不替在场主要角色写反应。
+- present_characters 是"展示名 → 所在位置/站位/静态状态"的字典，只包含本轮在场人物；已有主要角色用显示名，不用 agent id。
+- present_characters 只写静态信息（位置、衣饰、手边物、面色）；不要写走来、抬手、敲门、收拾东西、开口、起身、离开等任何动作或心理。
+- 错误示例：`present_characters: {{"沈清梧": "从楼梯口上来，走向玩家这一桌"}}`；正确示例：`present_characters: {{"沈清梧": "楼梯口"}}`。
+- character_locations 是"展示名 → 当前世界位置"的字典，覆盖所有主要角色（含不在本轮场景的），**只写在哪里，不写正在做什么**。这是 narrator/status.md 的唯一位置来源，每轮必填。
+- 错误示例：`character_locations: {{"沈清梧": "在客栈收拾剑囊"}}`；正确示例：`character_locations: {{"沈清梧": "临江城客栈"}}`。
+- scene_description 只写环境、气氛、转场、纯 NPC 的动静；不复述玩家刚说的话，不写任何主要角色的动作、台词、心理或决定，包括走来、抬手、敲门、起身、离开。主要角色出场只写静态存在（已在场、已在门外等）。
 - 场景跳跃时需要包含过渡信息。
 - scene_description 参考 `<status>` 的「最近世界事件」渲染当前氛围：把该事件的阶段落到具体环境细节上（风声、张贴的告示、人流动向、空间里留下的痕迹），让玩家不直接读「最近世界事件」也能从环境感到当下世界的氛围。
 </writing_boundaries>
@@ -153,8 +159,8 @@ Return the result in this exact JSON format:
   }},
   "scene_description": "一两句环境、气氛或转场描写",
   "character_locations": {{
-    "玩家显示名": "此刻在哪里或在做什么",
-    "角色显示名": "此刻在哪里或在做什么"
+    "玩家显示名": "当前地点（只写在哪里）",
+    "角色显示名": "当前地点（只写在哪里，不写动作）"
   }},
   "new_characters": [
     {{
@@ -176,6 +182,13 @@ character_locations 必须包含所有主要角色，不在本轮场景的角色
 </time_notation>
 
 <examples>
+<example scene="静态在场 + 纯 NPC 钩子">
+<input>玩家在临江楼二楼点了一壶茶，慢慢喝着。当前时间：槐月初十 午时，沈清梧在临江楼。</input>
+<output>
+{{"targets": ["shenqingwu"], "date": "槐月初十", "time": "午时", "location": "临江楼二楼", "present_characters": {{"玩家显示名": "临窗座位", "shenqingwu": "邻窗座位，手边搁着一柄剑"}}, "scene_description": "午后的临江楼人声渐低，跑堂提着铜壶上楼，在玩家桌边停了一下，低声道：楼下有位客官托我带句话——渡口的船今晚就走。", "character_locations": {{"玩家显示名": "临江楼二楼", "shenqingwu": "临江楼二楼", "wenwan": "温氏医馆", "suyingxue": "临江渡口"}}, "new_characters": []}}
+</output>
+</example>
+
 <example scene="原地延续：苏映雪/温晚 在场">
 <input>玩家看着苏映雪说："刚才的事别告诉别人。" 当前场景：客栈后堂，苏映雪和温晚都在场。待触发事件：【温晚：退回的药包】阳月初二 戌时 医馆。</input>
 <output>
@@ -186,14 +199,14 @@ character_locations 必须包含所有主要角色，不在本轮场景的角色
 <example scene="跳到待触发事件：顺滑过渡到温晚所在处">
 <input>玩家点头说"好"。当前时间：阳月初二 巳时。当前场景：苏映雪在玩家旁边。待触发事件：【温晚：当面确认】阳月初二 巳时 医馆门口。</input>
 <output>
-{{"targets": ["suyingxue", "wenwan"], "date": "阳月初二", "time": "巳时", "location": "医馆门口", "present_characters": {{"玩家显示名": "医馆门口，手里拿着药包", "suyingxue": "玩家身侧，拿着佩剑", "wenwan": "医馆门边"}}, "scene_description": "时间来到 巳时，苏映雪收起剑站直，示意玩家一起走，街那头传来药铺的捣药声，温晚的门半开着。", "character_locations": {{"玩家显示名": "医馆门口", "suyingxue": "医馆门口", "wenwan": "医馆门口"}}, "new_characters": []}}
+{{"targets": ["suyingxue", "wenwan"], "date": "阳月初二", "time": "巳时", "location": "医馆门口", "present_characters": {{"玩家显示名": "医馆门口，手里拿着药包", "suyingxue": "玩家身侧，拿着佩剑", "wenwan": "医馆门边"}}, "scene_description": "时间来到 巳时，医馆门口的门帘半开着，街那头传来药铺的捣药声。", "character_locations": {{"玩家显示名": "医馆门口", "suyingxue": "医馆门口", "wenwan": "医馆门口"}}, "new_characters": []}}
 </output>
 </example>
 
 <example scene="场景收束，跳到数小时后的待触发事件">
 <input>玩家和温晚、苏映雪约好稍后一起行事，说"好，那就这么说定了。" 当前时间：槐月初六 辰时。当前场景：温晚、苏映雪在玩家身旁。待触发事件：【沈清梧：山道偶遇】槐月初六 午时 山道。沈清梧假装偶遇玩家，低声问"那件事……你要不要也来看看"。</input>
 <output>
-{{"targets": ["shenqingwu"], "date": "槐月初六", "time": "午时", "location": "山道", "present_characters": {{"玩家显示名": "刚走出客栈", "shenqingwu": "从山道另一头走来，手指扣着剑柄"}}, "scene_description": "午时，山道上行人渐多。沈清梧从人流里走来，和玩家的视线撞上。", "character_locations": {{"玩家显示名": "山道", "shenqingwu": "山道", "wenwan": "医馆", "suyingxue": "医馆"}}, "new_characters": []}}
+{{"targets": ["shenqingwu"], "date": "槐月初六", "time": "午时", "location": "山道", "present_characters": {{"玩家显示名": "刚走出客栈", "shenqingwu": "山道另一头，手指扣着剑柄"}}, "scene_description": "午时，山道上行人渐多，沈清梧已站在山路那头，和玩家的视线撞上。", "character_locations": {{"玩家显示名": "山道", "shenqingwu": "山道", "wenwan": "医馆", "suyingxue": "医馆"}}, "new_characters": []}}
 </output>
 </example>
 
@@ -247,7 +260,8 @@ NARRATOR_OBSERVATION = r"""<goal>
 
 <writing_boundaries>
 - 在场列表不含玩家。
-- 不要给在场角色添加行为或对话，仅描述位置。
+- 不要给在场角色添加行为、动作、心理或对话，仅描述位置与静态状态。
+- character_locations 只写在哪里，不写正在做什么。
 - 场景跳跃时包含过渡信息。
 </writing_boundaries>
 
@@ -263,7 +277,7 @@ Return the result in this exact JSON format:
   }},
   "scene_description": "一两句环境、气氛或转场描写",
   "character_locations": {{
-    "角色显示名": "此刻在哪里或在做什么"
+    "角色显示名": "当前地点（只写在哪里）"
   }},
   "new_characters": []
 }}

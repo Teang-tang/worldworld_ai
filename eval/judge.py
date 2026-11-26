@@ -153,7 +153,7 @@ EPISODE_JUDGE_INSTRUCTIONS = """你是长期记忆整理的评审。评估「生
 
 评分：
 - covered_facts：返回被 generated_episode 完整支持的金标准事实编号。只返回编号数组。
-- hallucinated_claims：列出 generated_episode 中 raw_dialogue / draft 里没有的具体断言，或与二者矛盾的事实。合理的概括、角色情绪、场景氛围不算幻觉；只有新增事件、人物、地点、时间、关键结论才算。
+- hallucinated_claims：列出 generated_episode 中 raw_dialogue / draft 里没有的具体断言，或与二者矛盾的事实。合理的概括、角色情绪、场景氛围不算幻觉；语气、天气、数量等非关键细节的合理延展也不算。只有新增事件、人物、地点、时间或关键结论才算。
 - faithfulness（1-5）：1=多处捏造或矛盾；3=基本忠实但有细节偏差；5=事实、顺序、视角都准确。
 - compression（1-5）：1=流水账或严重遗漏；3=覆盖主要事实但冗余；5=在 300 字内抓住起点、推进和落点。
 
