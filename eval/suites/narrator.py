@@ -89,6 +89,8 @@ def _evaluate_run(
             "location": "",
             "targets": [],
             "new_characters": [],
+            "present_characters": {},
+            "character_locations": {},
             "scene_description": "",
             "error": error or "route returned no output",
         }
@@ -163,6 +165,8 @@ def _evaluate_run(
         "location": output.location,
         "targets": targets,
         "new_characters": [spec.name_hint for spec in output.new_characters],
+        "present_characters": output.present_characters,
+        "character_locations": output.character_locations,
         "scene_description": scene,
         "error": error,
     }
