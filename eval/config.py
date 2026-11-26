@@ -18,12 +18,30 @@ BASELINES_DIR = EVAL_DIR / "baselines"
 REPORTS_DIR = EVAL_DIR / "reports"
 SANDBOX_DIR = EVAL_DIR / ".sandbox"
 
-# judge 选型：用户指定 deepseek flash。与线上模型同家族/同型号时存在自偏好，
-# 通过隐藏模型身份、强制证据、A/B 随机化与人工校准来压低偏差。
-JUDGE_PROVIDER = os.getenv("EVAL_JUDGE_PROVIDER") or os.getenv("LLM_PROVIDER") or "deepseek"
-JUDGE_MODEL_ID = os.getenv("EVAL_JUDGE_MODEL_ID") or os.getenv("LLM_MODEL_ID") or "deepseek-v4-flash"
-JUDGE_API_URL = os.getenv("EVAL_JUDGE_API_URL") or os.getenv("LLM_API_URL") or ""
-JUDGE_API_KEY = os.getenv("EVAL_JUDGE_API_KEY") or os.getenv("LLM_API_KEY") or ""
+# judge profile：
+#   llm（默认）— 用 LLM_* 配置（DeepSeek Flash），速度快，适合日常 CI
+#   glm        — 用 SiliconFlow 的 GLM 跨模型 judge，用于校准/对照，速度较慢
+# 可通过 EVAL_JUDGE_PROFILE 或 `eval.run --judge glm` 切换。
+JUDGE_PROFILE = (os.getenv("EVAL_JUDGE_PROFILE") or "llm").strip().lower()
+
+if JUDGE_PROFILE == "glm":
+    JUDGE_PROVIDER = os.getenv("EVAL_JUDGE_PROVIDER") or "openai"
+    JUDGE_MODEL_ID = os.getenv("EVAL_JUDGE_MODEL_ID") or "zai-org/GLM-5.3-Flash"
+    JUDGE_API_URL = (
+        os.getenv("EVAL_JUDGE_API_URL") or "https://api.siliconflow.cn/v1"
+    )
+    JUDGE_API_KEY = (
+        os.getenv("EVAL_JUDGE_API_KEY")
+        or os.getenv("EMBEDDING_API_KEY")
+        or os.getenv("RERANK_API_KEY")
+        or ""
+    )
+else:
+    JUDGE_PROVIDER = os.getenv("LLM_PROVIDER") or "deepseek"
+    JUDGE_MODEL_ID = os.getenv("LLM_MODEL_ID") or "deepseek-v4-flash"
+    JUDGE_API_URL = os.getenv("LLM_API_URL") or ""
+    JUDGE_API_KEY = os.getenv("LLM_API_KEY") or ""
+
 JUDGE_TEMPERATURE = float(os.getenv("EVAL_JUDGE_TEMPERATURE", "0"))
 JUDGE_MAX_ATTEMPTS = 2
 

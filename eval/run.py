@@ -27,6 +27,10 @@ from dotenv import load_dotenv
 # dotenv 必须先于 eval.config / 内部模块 import：
 # config 在 import 期读取 JUDGE_*，llm/embedding.py 固化 EMBEDDING_*。
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
+# --judge 必须在 import eval.config 之前写入环境变量
+for _index, _arg in enumerate(sys.argv):
+    if _arg == "--judge" and _index + 1 < len(sys.argv):
+        os.environ["EVAL_JUDGE_PROFILE"] = sys.argv[_index + 1]
 load_dotenv(_PROJECT_ROOT / ".env")
 
 from eval.config import (  # noqa: E402
@@ -34,6 +38,7 @@ from eval.config import (  # noqa: E402
     CASES_DIR,
     GATES,
     JUDGE_MODEL_ID,
+    JUDGE_PROFILE,
     LLM_CACHE_READ_PRICE_PER_1M,
     LLM_INPUT_PRICE_PER_1M,
     LLM_OUTPUT_PRICE_PER_1M,
@@ -208,6 +213,7 @@ def _run_metadata() -> dict[str, str]:
         "git_commit": _git_commit(),
         "model_id": os.getenv("LLM_MODEL_ID", ""),
         "judge_model_id": JUDGE_MODEL_ID,
+        "judge_profile": JUDGE_PROFILE,
         "embedding_model": os.getenv("EMBEDDING_MODEL_ID") or os.getenv("EMBEDDING_MODEL", ""),
         "rerank_model": os.getenv("RERANK_MODEL", ""),
         "price_configured": str(PRICE_CONFIGURED).lower(),
@@ -512,6 +518,12 @@ def main() -> int:
         "--include-multi-turn",
         action="store_true",
         help="在 --suite all 中额外运行 multi_turn（默认跳过以节省时间）",
+    )
+    parser.add_argument(
+        "--judge",
+        choices=["llm", "glm"],
+        default=None,
+        help="judge profile：llm=LLM_*（默认，快），glm=SiliconFlow GLM（跨模型对照）",
     )
     parser.add_argument("--report-dir", type=Path, default=None)
     parser.add_argument("--write-baseline", action="store_true", help="把本次结果写成 baseline")
