@@ -19,14 +19,17 @@ REPORTS_DIR = EVAL_DIR / "reports"
 SANDBOX_DIR = EVAL_DIR / ".sandbox"
 
 # judge profile：
-#   llm（默认）— 用 LLM_* 配置（DeepSeek Flash），速度快，适合日常 CI
-#   glm        — 用 SiliconFlow 的 GLM 跨模型 judge，用于校准/对照，速度较慢
-# 可通过 EVAL_JUDGE_PROFILE 或 `eval.run --judge glm` 切换。
+#   llm（默认）    — 用 LLM_* 配置（DeepSeek Flash），速度快，适合日常 CI
+#   siliconflow   — 用 SiliconFlow 的跨模型 judge，用于校准/对照
+# 可通过 EVAL_JUDGE_PROFILE 或 `eval.run --judge siliconflow` 切换。
 JUDGE_PROFILE = (os.getenv("EVAL_JUDGE_PROFILE") or "llm").strip().lower()
 
-if JUDGE_PROFILE == "glm":
+if JUDGE_PROFILE in {"siliconflow", "alt"}:
     JUDGE_PROVIDER = os.getenv("EVAL_JUDGE_PROVIDER") or "openai"
-    JUDGE_MODEL_ID = os.getenv("EVAL_JUDGE_MODEL_ID") or "zai-org/GLM-5.3-Flash"
+    JUDGE_MODEL_ID = (
+        os.getenv("EVAL_JUDGE_MODEL_ID")
+        or "Qwen/Qwen3-30B-A3B-Instruct-2507"
+    )
     JUDGE_API_URL = (
         os.getenv("EVAL_JUDGE_API_URL") or "https://api.siliconflow.cn/v1"
     )

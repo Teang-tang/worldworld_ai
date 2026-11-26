@@ -521,9 +521,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--judge",
-        choices=["llm", "glm"],
+        choices=["llm", "siliconflow"],
         default=None,
-        help="judge profile：llm=LLM_*（默认，快），glm=SiliconFlow GLM（跨模型对照）",
+        help="judge profile：llm=LLM_*（默认，快），siliconflow=SiliconFlow 跨模型 judge",
     )
     parser.add_argument("--report-dir", type=Path, default=None)
     parser.add_argument("--write-baseline", action="store_true", help="把本次结果写成 baseline")
