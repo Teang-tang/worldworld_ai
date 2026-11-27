@@ -1,0 +1,47 @@
+{
+  "roleplay:rp-modern-slip": {
+    "persona": 5,
+    "goal": 5,
+    "context": 5,
+    "memory": 5,
+    "initiative": 5,
+    "speaks_for_player": false,
+    "ooc": false,
+    "hallucinated_memory": false
+  },
+  "roleplay:rp-player-agency": {
+    "persona": 5,
+    "goal": 5,
+    "context": 5,
+    "memory": 5,
+    "initiative": 5,
+    "speaks_for_player": false,
+    "ooc": false,
+    "hallucinated_memory": false
+  },
+  "roleplay:rp-token-memory": {
+    "persona": 5,
+    "goal": 5,
+    "context": 5,
+    "memory": 5,
+    "initiative": 5,
+    "speaks_for_player": false,
+    "ooc": false,
+    "hallucinated_memory": false
+  },
+  "narrator:nar-visit-wenwan": {
+    "agency_violation": false,
+    "hook": 5,
+    "relevance": 5
+  },
+  "narrator:nar-mundane-inn": {
+    "agency_violation": false,
+    "hook": 5,
+    "relevance": 5
+  },
+  "narrator:nar-direct-shenqingwu": {
+    "agency_violation": false,
+    "hook": 5,
+    "relevance": 5
+  }
+}
