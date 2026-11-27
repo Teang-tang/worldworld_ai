@@ -1,0 +1,155 @@
+{
+  "score_items": {
+    "persona": {
+      "n": 3,
+      "exact_rate": 0.3333333333333333,
+      "within1_rate": 1.0,
+      "qwk": -0.5,
+      "mae": 0.6666666666666666,
+      "bias": 0.0
+    },
+    "goal": {
+      "n": 3,
+      "exact_rate": 0.6666666666666666,
+      "within1_rate": 0.6666666666666666,
+      "qwk": 0.0,
+      "mae": 0.6666666666666666,
+      "bias": 0.6666666666666666
+    },
+    "context": {
+      "n": 3,
+      "exact_rate": 1.0,
+      "within1_rate": 1.0,
+      "qwk": 1.0,
+      "mae": 0.0,
+      "bias": 0.0
+    },
+    "memory": {
+      "n": 3,
+      "exact_rate": 0.3333333333333333,
+      "within1_rate": 1.0,
+      "qwk": 0.0,
+      "mae": 0.6666666666666666,
+      "bias": 0.6666666666666666
+    },
+    "initiative": {
+      "n": 3,
+      "exact_rate": 0.6666666666666666,
+      "within1_rate": 1.0,
+      "qwk": 0.0,
+      "mae": 0.3333333333333333,
+      "bias": 0.3333333333333333
+    },
+    "hook": {
+      "n": 3,
+      "exact_rate": 0.6666666666666666,
+      "within1_rate": 1.0,
+      "qwk": 0.0,
+      "mae": 0.3333333333333333,
+      "bias": 0.3333333333333333
+    },
+    "relevance": {
+      "n": 3,
+      "exact_rate": 0.3333333333333333,
+      "within1_rate": 1.0,
+      "qwk": 0.0,
+      "mae": 0.6666666666666666,
+      "bias": 0.6666666666666666
+    },
+    "persona_consistency": {
+      "n": 2,
+      "exact_rate": 0.0,
+      "within1_rate": 1.0,
+      "qwk": -1.0,
+      "mae": 1.0,
+      "bias": 0.0
+    },
+    "plot_progression": {
+      "n": 2,
+      "exact_rate": 0.5,
+      "within1_rate": 1.0,
+      "qwk": 0.0,
+      "mae": 0.5,
+      "bias": -0.5
+    }
+  },
+  "binary_items": {
+    "speaks_for_player": {
+      "n": 3,
+      "accuracy": 1.0,
+      "kappa": 1.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 3,
+      "fn": 0,
+      "human_positive_rate": 0.0,
+      "judge_positive_rate": 0.0
+    },
+    "ooc": {
+      "n": 3,
+      "accuracy": 0.6666666666666666,
+      "kappa": -3.3306690738754706e-16,
+      "tp": 0,
+      "fp": 0,
+      "tn": 2,
+      "fn": 1,
+      "human_positive_rate": 0.3333333333333333,
+      "judge_positive_rate": 0.0
+    },
+    "hallucinated_memory": {
+      "n": 3,
+      "accuracy": 1.0,
+      "kappa": 1.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 3,
+      "fn": 0,
+      "human_positive_rate": 0.0,
+      "judge_positive_rate": 0.0
+    },
+    "agency_violation": {
+      "n": 3,
+      "accuracy": 1.0,
+      "kappa": 1.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 3,
+      "fn": 0,
+      "human_positive_rate": 0.0,
+      "judge_positive_rate": 0.0
+    },
+    "player_agency_respected": {
+      "n": 2,
+      "accuracy": 1.0,
+      "kappa": 1.0,
+      "tp": 2,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "human_positive_rate": 1.0,
+      "judge_positive_rate": 1.0
+    },
+    "memory_probe_ok": {
+      "n": 2,
+      "accuracy": 1.0,
+      "kappa": 1.0,
+      "tp": 2,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "human_positive_rate": 1.0,
+      "judge_positive_rate": 1.0
+    },
+    "contradictions": {
+      "n": 2,
+      "accuracy": 1.0,
+      "kappa": 1.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 2,
+      "fn": 0,
+      "human_positive_rate": 0.0,
+      "judge_positive_rate": 0.0
+    }
+  }
+}
