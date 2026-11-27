@@ -221,4 +221,4 @@ RERANK_API_KEY=...
 
 ## License
 
-TBD.
+MIT
