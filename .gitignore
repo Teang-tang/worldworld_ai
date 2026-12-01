@@ -25,10 +25,15 @@ skills-lock.json
 .pytest_cache/
 pytest-of-*/
 jieba.cache
+# 手动指定 --basetemp 时产生的临时目录（避免再冒到根目录）
+/tmp_pytest_*/
+.pt_*/
 
 # 评测产物（eval/baselines 需要入库，reports/临时沙箱不入库）
 eval/reports/
 eval/.sandbox/
+# 延迟基准的原始输出（可复跑，不入库）
+eval/reports/latency_*.json
 
 # Logfire 本地重试缓冲（临时目录不可写时会落到仓库根目录）
 logfire-retryer-*/
