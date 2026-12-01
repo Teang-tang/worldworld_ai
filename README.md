@@ -165,6 +165,20 @@ uv run python -m pytest -q
 
 Contract tests cover domain entities, date value objects, LLM DTO contracts, memory JSONL I/O, and layer-dependency enforcement. Vector-related tests depend on the embedding configuration in `.env`.
 
+### Latency benchmark
+
+```bash
+uv run python -m scripts.bench_latency --turns 20 --json-out eval/reports/latency_run.json
+```
+
+Consumes the SSE stream directly inside an isolated sandbox (no HTTP stack, no save-file pollution) and reports four end-to-end milestones: first byte (`narrator`), first character line, input unlocked (`response_done`), and full turn (`done`). The same run is also broken down per LLM call (narrator / state_updater / choices / each character), so slow stages can be attributed to a specific call instead of guessed.
+
+### Latency-related runtime knobs
+
+| `config.toml` key | Effect |
+|---|---|
+| `agent.parallel_turns` | Run same-round characters concurrently. Saves roughly one full agent round per extra target, at the cost of same-round characters not seeing each other until the next turn. |
+
 ## Quick Start
 
 ### Install

@@ -43,6 +43,8 @@ AGENT_RUN_MAX_ATTEMPTS: int = _cfg["agent"]["max_attempts"]
 AGENT_TEMPERATURE: float = _cfg["agent"]["temperature"]
 STATE_UPDATER_TEMPERATURE: float = _cfg["agent"]["state_updater_temperature"]
 STATE_UPDATER_OUTPUT_RETRIES: int = _cfg["agent"]["state_updater_output_retries"]
+# 多角色同轮并发：默认关闭，保留「后者能看到前者」的串行语义
+AGENT_PARALLEL_TURNS: bool = _cfg["agent"].get("parallel_turns", False)
 
 # 外部 HTTP 服务
 EMBEDDING_REQUEST_TIMEOUT_SECONDS: float = _cfg["embedding"]["request_timeout_seconds"]

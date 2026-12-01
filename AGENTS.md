@@ -25,7 +25,7 @@ server.py      ← all                    交付层
 ## 代码规范
 
 - Python 3.11+，完整类型注解，中文 docstring（解释"为什么"）。
-- 所有 I/O 用 `async/await`；多角色并行用 `asyncio.gather()`。
+- 所有 I/O 用 `async/await`；多角色并发用 `asyncio.gather()` / `asyncio.wait()`（`agent.parallel_turns = true` 时启用）。
 - 禁止裸 `except:`，捕获具体异常并保留上下文日志。
 - 一个函数做一件事，不为了抽象而抽象。
 

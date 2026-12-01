@@ -37,6 +37,8 @@ load_dotenv(_PROJECT_ROOT / ".env")
 
 from eval.config import FIXTURES_DIR  # noqa: E402
 from eval.sandbox import runtime_sandbox  # noqa: E402
+from eval.telemetry import UsageCollector  # noqa: E402
+from repository.call_usage import reset_call_recorder, set_call_recorder  # noqa: E402
 
 # 覆盖常见玩家行为：闲聊 / 动作 / 位移 / 时间跳转 / 多目标
 DEFAULT_INPUTS = [
@@ -84,6 +86,31 @@ def _parse_events(raw: str) -> list[tuple[str, dict]]:
     return events
 
 
+def _call_breakdown(collector: UsageCollector) -> dict[str, dict[str, dict[str, float]]]:
+    """按调用类型 / agent 汇总每次调用的延迟。
+
+    端到端里程碑只能告诉你「哪一段慢」，拆到单次调用才能回答「慢在谁身上」：
+    例如首字时间里的 narrator 调用、离线推进、新角色孵化分别占多少。
+    """
+    groups: dict[str, dict[str, list[float]]] = {"llm": {}, "embedding": {}, "rerank": {}}
+    for entry in collector.entries:
+        kind = str(entry.get("kind") or "")
+        if kind not in groups:
+            continue
+        label = str(entry.get("usage_agent") or entry.get("label") or entry.get("model") or "unknown")
+        groups[kind].setdefault(label, []).append(float(entry.get("latency_seconds", 0.0) or 0.0))
+
+    breakdown: dict[str, dict[str, dict[str, float]]] = {}
+    for kind, by_label in groups.items():
+        if not by_label:
+            continue
+        breakdown[kind] = {
+            label: {"n": len(values), **_percentiles(values)}
+            for label, values in sorted(by_label.items(), key=lambda item: -statistics.fmean(item[1]))
+        }
+    return breakdown
+
+
 async def _run_turn(message: str, mode: str) -> dict[str, object]:
     """跑一轮，记录各里程碑相对起点的耗时。"""
     # 延迟 import：sandbox 必须先重定向路径常量，server 才能 import
@@ -129,11 +156,20 @@ async def _run_turn(message: str, mode: str) -> dict[str, object]:
 
 
 async def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        # 重定向到文件时保持逐行刷新，长跑时能看到进度
+        sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description="端到端延迟基准")
     parser.add_argument("--turns", type=int, default=20, help="跑多少轮对话")
     parser.add_argument("--mode", default="participate", choices=["participate", "observe"])
     parser.add_argument("--warmup", type=int, default=1, help="预热轮数（不计入统计）")
     parser.add_argument("--json-out", type=Path, default=None)
+    parser.add_argument(
+        "--parallel-turns",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="覆盖 agent.parallel_turns（不改 config.toml 也能对比两种模式）",
+    )
     args = parser.parse_args()
 
     fixture = FIXTURES_DIR / "wuxia_retrieval"
@@ -145,22 +181,41 @@ async def main() -> int:
     print(f"[bench] sandbox={fixture}（不污染 data/runtime）\n")
 
     results: list[dict[str, object]] = []
-    async with runtime_sandbox(fixture) as sandbox_path:
-        # 轮数可能超过输入模板，循环复用
-        plan = [DEFAULT_INPUTS[i % len(DEFAULT_INPUTS)] for i in range(args.warmup + args.turns)]
-        for idx, message in enumerate(plan):
-            rec = await _run_turn(message, args.mode)
-            if idx < args.warmup:
-                print(f"[warmup {idx + 1}/{args.warmup}] t_total={float(rec['t_total']):.2f}s")
-                continue
-            results.append(rec)
-            n = len(results)
-            print(
-                f"[{n:2d}/{args.turns}] ttfb={rec['ttfb']} first_agent={rec['first_agent']} "
-                f"t_free={rec['t_free']} t_total={float(rec['t_total']):.2f} "
-                f"agents={rec['agents']} err={rec['error']}"
-            )
-        print(f"\n[bench] sandbox path = {sandbox_path}")
+    collector = UsageCollector()
+    recorder_token = set_call_recorder(collector.record)
+    try:
+        async with runtime_sandbox(fixture) as sandbox_path:
+            # 沙箱只复制 characters/，向量库是空的。不重建索引的话检索会直接短路返回空，
+            # embedding / 向量召回 / rerank 的开销就被排除在计时之外，首角色台词会偏乐观。
+            from app.memory.indexer import rebuild_memory_index, rebuild_understanding_index
+
+            print("[bench] 重建向量索引（让检索与重排真实参与计时）...")
+            await rebuild_memory_index(clear_existing=True)
+            await rebuild_understanding_index()
+
+            if args.parallel_turns is not None:
+                import server as server_module
+
+                server_module.AGENT_PARALLEL_TURNS = args.parallel_turns
+                print(f"[bench] parallel_turns={args.parallel_turns}（覆盖 config.toml）")
+
+            # 轮数可能超过输入模板，循环复用
+            plan = [DEFAULT_INPUTS[i % len(DEFAULT_INPUTS)] for i in range(args.warmup + args.turns)]
+            for idx, message in enumerate(plan):
+                rec = await _run_turn(message, args.mode)
+                if idx < args.warmup:
+                    print(f"[warmup {idx + 1}/{args.warmup}] t_total={float(rec['t_total']):.2f}s")
+                    continue
+                results.append(rec)
+                n = len(results)
+                print(
+                    f"[{n:2d}/{args.turns}] ttfb={rec['ttfb']} first_agent={rec['first_agent']} "
+                    f"t_free={rec['t_free']} t_total={float(rec['t_total']):.2f} "
+                    f"agents={rec['agents']} err={rec['error']}"
+                )
+            print(f"\n[bench] sandbox path = {sandbox_path}")
+    finally:
+        reset_call_recorder(recorder_token)
 
     ok = [r for r in results if not r["error"]]
     failed = [r for r in results if r["error"]]
@@ -202,6 +257,17 @@ async def main() -> int:
             share = ttfb_v / total_v * 100
             summary["ttfb_share_of_total_p50"] = round(share, 1)
             print(f"首字时延占全链路 p50 的 {share:.1f}%")
+
+    breakdown = _call_breakdown(collector)
+    summary["call_breakdown"] = breakdown
+    for kind, rows in breakdown.items():
+        print(f"\n[bench] {kind} 调用拆解（n=调用次数，单位秒）")
+        print(f"{'label':<24}{'n':>5}{'mean':>10}{'p50':>10}{'p95':>10}")
+        for label, stats in rows.items():
+            print(
+                f"{label:<24}{int(stats['n']):>5}{stats['mean']:>10.2f}"
+                f"{stats['p50']:>10.2f}{stats['p95']:>10.2f}"
+            )
 
     if failed:
         print("\n[bench] 失败样例：")

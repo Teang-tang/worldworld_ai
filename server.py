@@ -12,7 +12,7 @@ import traceback
 from functools import lru_cache
 from pathlib import Path
 
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from app.agent_factory import initialize_conversation_agents, reload_conversation_agent
 from app.consolidation.flow import memory_consolidation_flow
+from app.llm_schema import LLMNarratorOutput
 from app.narrator_service import narrator_service
 from app.proactivity import run_offline_progression
 from app.story_export import render_story_markdown, polish_story
@@ -48,7 +49,12 @@ from repository.save_manager import (
 )
 from repository.log_config.routing import routing_logger
 from repository.log_config.logfire import setup_logfire
-from repository.config import CHARACTERS_DIR, get_agent_names
+from repository.config import (
+    AGENT_PARALLEL_TURNS,
+    CHARACTERS_DIR,
+    HISTORY_RAW_SCAN_TURNS,
+    get_agent_names,
+)
 from repository.narrator_output import extract_narrator_output
 from models.character import get_display_name
 from repository.status_file import extract_status_field
@@ -73,6 +79,10 @@ STATIC_DIR = Path(__file__).parent / "static"
 _LAST_CHOICES_FILE = CHARACTERS_DIR / "last_choices.json"
 _pending_state_update_task: asyncio.Task[None] | None = None
 _pending_state_update_requested = False
+# 旁白事件前移后，离线推进 / 角色孵化 / 历史广播发生在首个 SSE 事件之后。
+# 这段落盘由独立 task 承担，不跟随 HTTP 连接取消；新回合或重置读档前必须先结清。
+_pending_preparation_task: asyncio.Task | None = None
+_PREPARATION_SETTLE_TIMEOUT = 120.0
 _pending_choices_task: asyncio.Task[list[str]] | None = None
 _choices_generation_token = 0
 _RECENT_HISTORY_LIMIT = 12
@@ -402,6 +412,106 @@ def _start_state_update() -> None:
     _pending_state_update_task = asyncio.create_task(_run_state_update_loop())
 
 
+class _PreparedTurn(NamedTuple):
+    """旁白下发之后、角色唤起之前必须落盘的那部分结果。"""
+
+    targets: list[str]
+    narrator_output: LLMNarratorOutput | None
+    is_narrator_valid: bool
+    current_turn: int
+    created_characters: list
+
+
+async def _prepare_turn_after_narrator(
+    user_input: str,
+    *,
+    targets: list[str],
+    observation_mode: bool,
+    narrator_output: LLMNarratorOutput | None,
+    is_narrator_valid: bool,
+    new_character_specs: list,
+) -> _PreparedTurn:
+    """离线推进 → 新角色孵化 → 历史广播。
+
+    这三步都有副作用（待触发事件、角色目录、raw 历史），且必须在角色唤起前完成。
+    因为旁白事件已经先发给前端了，这段不能跟着 HTTP 连接一起被取消，
+    所以由调用方放进独立 task 并用 shield 等待。
+    """
+    if is_narrator_valid and narrator_output is not None and not observation_mode:
+        await run_offline_progression(narrator_output)
+
+    targets, created_new_characters = await bootstrap_new_characters(
+        new_character_specs, targets
+    )
+    if narrator_output is not None:
+        narrator_output = narrator_output.model_copy(update={"targets": targets})
+    is_narrator_valid = is_narrator_valid and narrator_output is not None and bool(targets)
+
+    # 旁白失败时不把玩家消息写进 raw，避免下一轮上下文里残留没人回应的玩家话语。
+    narrator_dump = narrator_output.model_dump() if narrator_output is not None else None
+    current_turn = 0
+    if is_narrator_valid:
+        if not observation_mode:
+            await message_router.broadcast_player_message(targets, user_input)
+        current_turn = await message_router.broadcast_narrator_output(targets, narrator_dump)
+
+    return _PreparedTurn(
+        targets=targets,
+        narrator_output=narrator_output,
+        is_narrator_valid=is_narrator_valid,
+        current_turn=current_turn,
+        created_characters=created_new_characters,
+    )
+
+
+def _on_preparation_done(task: asyncio.Task) -> None:
+    """准备任务结束时清理全局引用，并消费异常，避免「Task exception was never retrieved」。"""
+    global _pending_preparation_task
+    if _pending_preparation_task is task:
+        _pending_preparation_task = None
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        routing_logger.warning("[narrator] 准备任务失败: %s", exc)
+
+
+async def _settle_pending_preparation(*, cancel: bool = False) -> None:
+    """结清上一回合「旁白之后」的准备任务。
+
+    新回合开始前必须等它结束：否则上一轮的旁白/玩家消息会晚于新一轮写入，
+    历史顺序被打乱，`_previous_narrator_output()` 也会读到错误的上一轮。
+    cancel=True 用于重置 / 读档：此时旧世界线马上要被整体替换，中断是安全的。
+    """
+    global _pending_preparation_task
+    task = _pending_preparation_task
+    if task is None:
+        return
+    if cancel and not task.done():
+        task.cancel()
+    try:
+        await asyncio.wait_for(
+            asyncio.shield(task), timeout=_PREPARATION_SETTLE_TIMEOUT
+        )
+    except asyncio.TimeoutError:
+        routing_logger.warning(
+            "[narrator] 上一回合准备任务超时（>%ss），强制取消", _PREPARATION_SETTLE_TIMEOUT
+        )
+        task.cancel()
+    except asyncio.CancelledError:
+        if task.cancelled():
+            routing_logger.info("[narrator] 准备任务已取消")
+        else:
+            # 是等待方自己被取消，而不是被等待的任务：取消子任务后继续向上传播
+            task.cancel()
+            raise
+    except Exception as exc:
+        routing_logger.warning("[narrator] 上一回合准备任务异常: %s", exc)
+    finally:
+        if _pending_preparation_task is task:
+            _pending_preparation_task = None
+
+
 # =============================================================================
 # 启动初始化
 # =============================================================================
@@ -577,6 +687,7 @@ async def api_new_game(req: NewGameRequest) -> JSONResponse:
             status_code=409,
         )
     _invalidate_pending_choices(clear_saved=True)
+    await _settle_pending_preparation(cancel=True)
     await _settle_pending_state_update(cancel=True)
     intro_text, opening_text = await reset_game(req.story_id)
     reset_entities()
@@ -609,10 +720,59 @@ class ChatRequest(BaseModel):
     mode: Literal["participate", "observe"] = "participate"
 
 
+async def _run_agents_concurrently(
+    targets: list[str],
+    user_input: str,
+    *,
+    observation_mode: bool,
+    narrator_output: LLMNarratorOutput | None,
+):
+    """并发唤起本轮所有角色，按完成先后逐个产出 (agent_name, response)。
+
+    取舍：同一轮内角色共享开场时的历史快照，互相看不到对方本届的发言（下一轮才可见）。
+    换来的是多角色轮次的等待时间从「逐个累加」变成「取最大值」。
+    """
+    raw_messages = load_conversation_history(turns=HISTORY_RAW_SCAN_TURNS)
+    task_to_name = {
+        asyncio.create_task(
+            run_agent_in_scene(
+                name,
+                targets,
+                user_input,
+                observation_mode=observation_mode,
+                narrator_output=narrator_output,
+                raw_messages=raw_messages,
+            )
+        ): name
+        for name in targets
+    }
+    pending = set(task_to_name)
+    try:
+        while pending:
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                agent_name = task_to_name[task]
+                try:
+                    yield agent_name, task.result()
+                except Exception as e:
+                    routing_logger.error(f"Agent {agent_name} 运行失败: {e}")
+                    yield agent_name, (
+                        f"（{_get_agent_display_name(agent_name)}暂时无法回应，请稍后再试）"
+                    )
+    finally:
+        # 前端中断 SSE 时生成器会被 close，未完成的角色调用必须显式取消，避免孤儿任务继续写盘。
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+
+
 async def _chat_stream(user_input: str, mode: Literal["participate", "observe"] = "participate"):
     """核心游戏循环，通过 SSE 逐步推送结果。"""
-    global _pending_choices_task
+    global _pending_choices_task, _pending_preparation_task
     observation_mode = mode == "observe"
+    # 上一回合的旁白落盘必须先结清，否则两轮会交叉写历史。
+    await _settle_pending_preparation()
     choices_token = _invalidate_pending_choices(clear_saved=True)
     # 0 = 哨兵：本轮还没有 narrator 成功发言，不触发 consolidation
     current_turn = 0
@@ -631,44 +791,54 @@ async def _chat_stream(user_input: str, mode: Literal["participate", "observe"] 
     )
     targets = narrator_output.targets if narrator_output is not None else []
     new_character_specs = narrator_output.new_characters if narrator_output is not None else []
+    narrator_event_dump = narrator_output.model_dump() if narrator_output is not None else None
 
-    # 1.4 离线推进：旁白跳跃时间时，生成角色这段时间的主动性行为
-    if is_narrator_valid and narrator_output is not None and not observation_mode:
-        await run_offline_progression(narrator_output)
-
-    # 1.5 处理 narrator 请求的新角色（孵化成功后加入 targets）
-    targets, created_new_characters = await bootstrap_new_characters(
-        new_character_specs, targets
+    # 1.1 旁白已生成。后续三步（离线推进 / 角色孵化 / 历史广播）都是落盘操作，
+    # 若写在生成器里，客户端此刻断开会让 Starlette 取消生成器：
+    # 界面显示了旁白但历史里没有、孵化只写了一半、两轮交叉写 raw 历史。
+    # 因此先建独立 task（先于 yield，保证旁白一发出落盘就已接手），
+    # 生成器只负责等它并推送事件；连接断开不会中断落盘。
+    preparation_task = asyncio.create_task(
+        _prepare_turn_after_narrator(
+            user_input,
+            targets=targets,
+            observation_mode=observation_mode,
+            narrator_output=narrator_output,
+            is_narrator_valid=is_narrator_valid,
+            new_character_specs=new_character_specs,
+        )
     )
-    if narrator_output is not None:
-        narrator_output = narrator_output.model_copy(update={"targets": targets})
-    is_narrator_valid = is_narrator_valid and narrator_output is not None and bool(targets)
-    if created_new_characters:
-        for character in created_new_characters:
-            yield _sse_event(
-                "system",
-                {
-                    "title": "角色已创建",
-                    "name": character.display_name,
-                    "identity": character.identity,
-                    "character_id": character.character_id,
-                },
-            )
+    _pending_preparation_task = preparation_task
+    preparation_task.add_done_callback(_on_preparation_done)
 
-    # 2. 广播玩家消息与旁白
-    # 旁白失败时不把玩家消息写进 raw，避免下一轮上下文里残留没人回应的玩家话语。
-    narrator_dump = narrator_output.model_dump() if narrator_output is not None else None
-    if is_narrator_valid:
-        if not observation_mode:
-            await message_router.broadcast_player_message(targets, user_input)
-        current_turn = await message_router.broadcast_narrator_output(targets, narrator_dump)
-    if narrator_dump is not None:
+    # 1.2 首字优先：先把旁白场景推给前端，再等落盘任务。
+    # 离线推进 / 新角色孵化各自是一次完整 LLM 往返，但不是「玩家看到第一个字」的前提，
+    # 放在 yield 之前会把体感首字拖长一到两个调用。
+    if narrator_event_dump is not None:
         yield _sse_event(
             "narrator",
             {
                 "content": narrator_output.scene_description,
                 "author": "旁白",
-                "payload": narrator_dump,
+                "payload": narrator_event_dump,
+            },
+        )
+
+    prepared = await asyncio.shield(preparation_task)
+
+    targets = prepared.targets
+    narrator_output = prepared.narrator_output
+    is_narrator_valid = prepared.is_narrator_valid
+    current_turn = prepared.current_turn
+
+    for character in prepared.created_characters:
+        yield _sse_event(
+            "system",
+            {
+                "title": "角色已创建",
+                "name": character.display_name,
+                "identity": character.identity,
+                "character_id": character.character_id,
             },
         )
 
@@ -676,33 +846,56 @@ async def _chat_stream(user_input: str, mode: Literal["participate", "observe"] 
         routing_logger.info("[导演] 无角色需要回应")
         if narrator_output is not None:
             _start_state_update()
+        # 没有角色回应也要先解锁输入框，不能等 state_updater 写完才发 done。
+        yield _sse_event("response_done", {"consolidating": memory_consolidation_flow.is_running})
+        if narrator_output is not None:
             await _settle_state_update_with_timeout()
         yield _sse_event("done", {"consolidating": memory_consolidation_flow.is_running})
         return
 
-    # 4. 顺序处理角色，每完成一个立即推送
+    # 4. 逐个处理角色，每完成一个立即推送。
+    # parallel_turns=true 时改为并发唤起：多角色轮次等待时间取最大值而非累加。
     agent_responses: list[tuple[str, str]] = []
-    for agent_name in targets:
-        try:
-            response = await run_agent_in_scene(
-                agent_name,
-                targets,
-                user_input,
-                observation_mode=observation_mode,
-                narrator_output=narrator_output,
-            )
+    if AGENT_PARALLEL_TURNS and len(targets) > 1:
+        runner = _run_agents_concurrently(
+            targets,
+            user_input,
+            observation_mode=observation_mode,
+            narrator_output=narrator_output,
+        )
+    else:
+        runner = None
+
+    if runner is not None:
+        async for agent_name, response in runner:
             if response:
                 agent_responses.append((agent_name, response))
                 yield _sse_event(
                     "agent",
                     {"content": response, "author": _get_agent_display_name(agent_name)},
                 )
-        except Exception as e:
-            routing_logger.error(f"Agent {agent_name} 运行失败: {e}")
-            yield _sse_event(
-                "agent",
-                {"content": f"（{_get_agent_display_name(agent_name)}暂时无法回应，请稍后再试）", "author": _get_agent_display_name(agent_name)},
-            )
+    else:
+        for agent_name in targets:
+            try:
+                response = await run_agent_in_scene(
+                    agent_name,
+                    targets,
+                    user_input,
+                    observation_mode=observation_mode,
+                    narrator_output=narrator_output,
+                )
+                if response:
+                    agent_responses.append((agent_name, response))
+                    yield _sse_event(
+                        "agent",
+                        {"content": response, "author": _get_agent_display_name(agent_name)},
+                    )
+            except Exception as e:
+                routing_logger.error(f"Agent {agent_name} 运行失败: {e}")
+                yield _sse_event(
+                    "agent",
+                    {"content": f"（{_get_agent_display_name(agent_name)}暂时无法回应，请稍后再试）", "author": _get_agent_display_name(agent_name)},
+                )
 
     choices_task: asyncio.Task[list[str]] | None = None
     if agent_responses and not observation_mode and choices_token == _choices_generation_token:
@@ -806,6 +999,8 @@ async def api_save(req: SaveRequest | None = None) -> JSONResponse:
             status_code=409,
         )
     try:
+        # 存档要包含本回合刚下发的旁白，先等准备任务落盘完成。
+        await _settle_pending_preparation()
         await _settle_pending_state_update()
         request = req or SaveRequest()
         if request.filename:
@@ -848,6 +1043,7 @@ async def api_load(req: LoadRequest) -> JSONResponse:
             status_code=409,
         )
     _invalidate_pending_choices(clear_saved=True)
+    await _settle_pending_preparation(cancel=True)
     await _settle_pending_state_update(cancel=True)
     success = await import_save_archive(req.filename)
     if success:
@@ -927,6 +1123,7 @@ async def api_reset(req: ResetRequest) -> JSONResponse:
             status_code=409,
         )
     _invalidate_pending_choices(clear_saved=True)
+    await _settle_pending_preparation(cancel=True)
     await _settle_pending_state_update(cancel=True)
     intro_text, opening_text = await reset_game(req.story_id)
     reset_entities()

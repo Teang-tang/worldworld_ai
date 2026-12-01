@@ -138,11 +138,20 @@ User Message
   ↓
 Invoke narrator, get LLMNarratorOutput (targets + date + time + location + present_characters + scene_description + new_characters)
   ↓
+Emit narrator SSE immediately (first-byte priority — offline progression / incubation are not prerequisites)
+  ↓
+Offline progression (only when narrator jumps game time) → proactivity agent writes pending events
+  ↓
 Incubate new_characters: character_factory generates character_id, writes soul/status/memory
   ↓
 Write structured narrator output to single raw history (with visible_to)
+     (the previous three steps run in a detached task shielded from the SSE disconnect;
+      the next turn awaits it via `_settle_pending_preparation` before touching history,
+      so a client abort after the first byte cannot skip persistence or interleave two turns)
   ↓
-Sequentially invoke each target Agent (each agent response is written to history before the next can see it)
+Invoke target Agents (default: sequential, each response written before the next can see it;
+                     `agent.parallel_turns = true`: concurrent on a shared history snapshot,
+                     so same-round characters cannot see each other until the next turn)
   ↓
 After each Agent response: write back from LLMCharacterOutput typed fields, broadcast to history
   ↓

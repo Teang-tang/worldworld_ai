@@ -58,6 +58,10 @@ temperature = 1.0
 state_updater_temperature = 0.2
 # state_updater 输出验证失败时，在同一次 Agent run 内允许的修复重试次数
 state_updater_output_retries = 3
+# 多角色同一轮并发唤起：开启后多角色轮次的等待时间从「逐个累加」变成「取最大值」。
+# 代价是同一轮内角色互相看不到对方本轮的发言（下一轮才可见），
+# 需要角色当场互相接话的剧情请保持 false。
+parallel_turns = false
 
 [embedding]
 # Embedding HTTP 请求超时（秒）

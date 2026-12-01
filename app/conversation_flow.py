@@ -84,14 +84,24 @@ async def run_agent_in_scene(
     *,
     observation_mode: bool = False,
     narrator_output: LLMNarratorOutput | None = None,
+    raw_messages: list[dict] | None = None,
 ) -> str | None:
-    """在场景上下文中运行单个角色并广播响应。"""
+    """在场景上下文中运行单个角色并广播响应。
+
+    raw_messages 由调用方传入时复用同一份历史快照：多角色并发时需要它来保证
+    同一轮所有角色看到的是同一份上下文，而不是彼此刚写回的响应。
+    """
     from repository.message_router import message_router
 
     scene_json = narrator_output.model_dump_json() if narrator_output else ""
     query = scene_json if observation_mode else user_input
     character = character_repo.load(agent_name)
-    output = await conversation_service.run_turn(character, query, observation_mode=observation_mode)
+    output = await conversation_service.run_turn(
+        character,
+        query,
+        raw_messages=raw_messages,
+        observation_mode=observation_mode,
+    )
     response = clean_response(output.content)
     if is_valid_response(response, agent_name):
         await message_router.broadcast_agent_response(agent_name, targets, response)

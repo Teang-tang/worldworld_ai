@@ -22,12 +22,17 @@ def isolate_last_choices_file(monkeypatch, tmp_path):
     monkeypatch.setattr(server_module, "_LAST_CHOICES_FILE", tmp_path / "last_choices.json")
     server_module._pending_choices_task = None
     server_module._choices_generation_token = 0
+    server_module._pending_preparation_task = None
     yield
     task = server_module._pending_choices_task
     if task is not None and not task.done():
         task.cancel()
     server_module._pending_choices_task = None
     server_module._choices_generation_token = 0
+    prep_task = server_module._pending_preparation_task
+    if prep_task is not None and not prep_task.done():
+        prep_task.cancel()
+    server_module._pending_preparation_task = None
 
 
 def _parse_sse_chunk(chunk: str) -> dict:
@@ -152,7 +157,10 @@ async def test_chat_stream_does_not_wait_for_pending_state_update(monkeypatch):
         server_module._pending_state_update_task = None
         server_module._pending_state_update_requested = False
 
-    assert chunks == ['data: {"type": "done", "consolidating": false}\n\n']
+    assert chunks == [
+        'data: {"type": "response_done", "consolidating": false}\n\n',
+        'data: {"type": "done", "consolidating": false}\n\n',
+    ]
 
 
 @pytest.mark.asyncio
@@ -311,10 +319,280 @@ async def test_new_chat_cancels_pending_choices(monkeypatch):
         with pytest.raises(StopAsyncIteration):
             await server_module.asyncio.wait_for(pending_first_choice, timeout=0.1)
 
-        assert [_parse_sse_chunk(chunk)["type"] for chunk in second_chunks] == ["done"]
+        assert [_parse_sse_chunk(chunk)["type"] for chunk in second_chunks] == [
+            "response_done",
+            "done",
+        ]
         assert server_module._load_last_choices() == []
     finally:
         await first_stream.aclose()
+
+
+@pytest.mark.asyncio
+async def test_narrator_event_precedes_offline_progression_and_incubation(monkeypatch):
+    """首字优先：旁白事件必须在离线推进 / 新角色孵化之前产出。"""
+    order: list[str] = []
+
+    async def fake_route(_self, _user_input, *, observation_mode=False):
+        order.append("route")
+        return _narrator_output(), True
+
+    async def fake_run_offline_progression(_narrator_output):
+        order.append("proactivity")
+
+    async def fake_bootstrap_new_characters(_specs, targets):
+        order.append("incubation")
+        return targets, []
+
+    async def fake_broadcast_player_message(_targets, _user_input):
+        return None
+
+    async def fake_broadcast_narrator_output(_targets, _output):
+        return 3
+
+    async def fake_run_agent_in_scene(*_args, **_kwargs):
+        order.append("agent")
+        return "回应"
+
+    async def fake_generate_choices(*_args, **_kwargs):
+        return []
+
+    monkeypatch.setattr(server_module.narrator_service.__class__, "route", fake_route)
+    monkeypatch.setattr(server_module, "run_offline_progression", fake_run_offline_progression)
+    monkeypatch.setattr(server_module, "bootstrap_new_characters", fake_bootstrap_new_characters)
+    monkeypatch.setattr(
+        server_module.message_router, "broadcast_player_message", fake_broadcast_player_message
+    )
+    monkeypatch.setattr(
+        server_module.message_router, "broadcast_narrator_output", fake_broadcast_narrator_output
+    )
+    monkeypatch.setattr(server_module, "run_agent_in_scene", fake_run_agent_in_scene)
+    monkeypatch.setattr(server_module, "generate_choices", fake_generate_choices)
+    monkeypatch.setattr(server_module, "_get_agent_display_name", lambda name: name)
+    monkeypatch.setattr(server_module, "_start_state_update", lambda: None)
+    monkeypatch.setattr(
+        server_module.memory_consolidation_flow, "schedule_detect_and_consolidate", lambda _t: None
+    )
+
+    stream = server_module._chat_stream("继续")
+    try:
+        narrator_chunk = await server_module.asyncio.wait_for(anext(stream), timeout=0.1)
+        assert _parse_sse_chunk(narrator_chunk)["type"] == "narrator"
+        # 旁白已经推到前端时，proactivity / 孵化 都不应该跑过
+        assert order == ["route"]
+
+        agent_chunk = await server_module.asyncio.wait_for(anext(stream), timeout=0.1)
+        assert _parse_sse_chunk(agent_chunk)["type"] == "agent"
+        assert order[:3] == ["route", "proactivity", "incubation"]
+    finally:
+        await stream.aclose()
+
+
+@pytest.mark.asyncio
+async def test_narrator_disconnect_still_persists_history(monkeypatch):
+    """旁白已下发后客户端断开，离线推进 / 广播落盘不能被取消。"""
+    release = server_module.asyncio.Event()
+    broadcast_done = server_module.asyncio.Event()
+
+    async def fake_route(_self, _user_input, *, observation_mode=False):
+        return _narrator_output(), True
+
+    async def fake_run_offline_progression(_narrator_output):
+        await release.wait()
+
+    async def fake_bootstrap_new_characters(_specs, targets):
+        return targets, []
+
+    async def fake_broadcast_player_message(_targets, _user_input):
+        return None
+
+    async def fake_broadcast_narrator_output(_targets, _output):
+        broadcast_done.set()
+        return 9
+
+    monkeypatch.setattr(server_module.narrator_service.__class__, "route", fake_route)
+    monkeypatch.setattr(server_module, "run_offline_progression", fake_run_offline_progression)
+    monkeypatch.setattr(
+        server_module, "bootstrap_new_characters", fake_bootstrap_new_characters
+    )
+    monkeypatch.setattr(
+        server_module.message_router, "broadcast_player_message", fake_broadcast_player_message
+    )
+    monkeypatch.setattr(
+        server_module.message_router,
+        "broadcast_narrator_output",
+        fake_broadcast_narrator_output,
+    )
+
+    stream = server_module._chat_stream("继续")
+    narrator_chunk = await server_module.asyncio.wait_for(anext(stream), timeout=0.1)
+    assert _parse_sse_chunk(narrator_chunk)["type"] == "narrator"
+
+    # 模拟客户端在首字后立刻断开
+    await stream.aclose()
+    assert not broadcast_done.is_set()
+
+    release.set()
+    await server_module.asyncio.wait_for(broadcast_done.wait(), timeout=1.0)
+    await server_module.asyncio.sleep(0)
+    assert server_module._pending_preparation_task is None
+
+
+@pytest.mark.asyncio
+async def test_new_turn_waits_for_previous_preparation(monkeypatch):
+    """新回合必须等上一回合旁白落盘完成，避免两轮交叉写历史。"""
+    release = server_module.asyncio.Event()
+    route_calls: list[str] = []
+
+    async def fake_route(_self, user_input, *, observation_mode=False):
+        route_calls.append(user_input)
+        return _narrator_output(), True
+
+    async def fake_run_offline_progression(_narrator_output):
+        await release.wait()
+
+    async def fake_bootstrap_new_characters(_specs, targets):
+        return targets, []
+
+    async def fake_broadcast_player_message(_targets, _user_input):
+        return None
+
+    async def fake_broadcast_narrator_output(_targets, _output):
+        return 1
+
+    async def fake_run_agent_in_scene(*_args, **_kwargs):
+        return "回应"
+
+    async def fake_generate_choices(*_args, **_kwargs):
+        return []
+
+    monkeypatch.setattr(server_module.narrator_service.__class__, "route", fake_route)
+    monkeypatch.setattr(server_module, "run_offline_progression", fake_run_offline_progression)
+    monkeypatch.setattr(
+        server_module, "bootstrap_new_characters", fake_bootstrap_new_characters
+    )
+    monkeypatch.setattr(
+        server_module.message_router, "broadcast_player_message", fake_broadcast_player_message
+    )
+    monkeypatch.setattr(
+        server_module.message_router,
+        "broadcast_narrator_output",
+        fake_broadcast_narrator_output,
+    )
+    monkeypatch.setattr(server_module, "run_agent_in_scene", fake_run_agent_in_scene)
+    monkeypatch.setattr(server_module, "generate_choices", fake_generate_choices)
+    monkeypatch.setattr(server_module, "_get_agent_display_name", lambda name: name)
+    monkeypatch.setattr(server_module, "_start_state_update", lambda: None)
+    monkeypatch.setattr(
+        server_module.memory_consolidation_flow, "schedule_detect_and_consolidate", lambda _t: None
+    )
+    server_module._pending_state_update_task = None
+
+    first_stream = server_module._chat_stream("第一轮")
+    try:
+        first_chunk = await server_module.asyncio.wait_for(anext(first_stream), timeout=0.1)
+        assert _parse_sse_chunk(first_chunk)["type"] == "narrator"
+        assert route_calls == ["第一轮"]
+
+        second_task = server_module.asyncio.create_task(
+            _collect_stream(server_module._chat_stream("第二轮"))
+        )
+        await server_module.asyncio.sleep(0.05)
+        # 上一回合的准备任务还卡着，第二轮不能开始路由
+        assert route_calls == ["第一轮"]
+
+        release.set()
+        await server_module.asyncio.wait_for(second_task, timeout=1.0)
+        assert route_calls == ["第一轮", "第二轮"]
+    finally:
+        await first_stream.aclose()
+
+
+@pytest.mark.asyncio
+async def test_parallel_runner_overlaps_agents_with_shared_snapshot(monkeypatch):
+    """并发模式：多角色必须真正重叠（否则串行会超时），且共享同一份历史快照。"""
+    started: set[str] = set()
+    both_started = server_module.asyncio.Event()
+    snapshots: list[object] = []
+    sentinel = [{"role": "player", "content": "继续"}]
+
+    async def fake_run_agent_in_scene(name, *_args, **kwargs):
+        snapshots.append(kwargs.get("raw_messages"))
+        started.add(name)
+        if len(started) == 2:
+            both_started.set()
+        await server_module.asyncio.wait_for(both_started.wait(), timeout=0.5)
+        return f"{name}-回应"
+
+    monkeypatch.setattr(server_module, "run_agent_in_scene", fake_run_agent_in_scene)
+    monkeypatch.setattr(server_module, "load_conversation_history", lambda **_kwargs: sentinel)
+
+    results = [
+        item
+        async for item in server_module._run_agents_concurrently(
+            ["alice", "bob"], "继续", observation_mode=False, narrator_output=None
+        )
+    ]
+
+    assert dict(results) == {"alice": "alice-回应", "bob": "bob-回应"}
+    assert snapshots and all(snapshot is sentinel for snapshot in snapshots)
+
+
+@pytest.mark.asyncio
+async def test_chat_stream_uses_parallel_runner_when_enabled(monkeypatch):
+    """parallel_turns=true 且多目标时走并发分支。"""
+    used: list[list[str]] = []
+
+    async def fake_route(_self, _user_input, *, observation_mode=False):
+        return _narrator_output(targets=["alice", "bob"]), True
+
+    async def fake_broadcast_player_message(_targets, _user_input):
+        return None
+
+    async def fake_broadcast_narrator_output(_targets, _output):
+        return 3
+
+    async def fake_parallel(targets, *_args, **_kwargs):
+        used.append(list(targets))
+        for name in targets:
+            yield name, f"{name}-回应"
+
+    async def fake_bootstrap(_specs, targets):
+        return targets, []
+
+    async def fake_generate_choices(*_args, **_kwargs):
+        return []
+
+    monkeypatch.setattr(server_module, "AGENT_PARALLEL_TURNS", True)
+    monkeypatch.setattr(server_module.narrator_service.__class__, "route", fake_route)
+    monkeypatch.setattr(
+        server_module.message_router, "broadcast_player_message", fake_broadcast_player_message
+    )
+    monkeypatch.setattr(
+        server_module.message_router, "broadcast_narrator_output", fake_broadcast_narrator_output
+    )
+    monkeypatch.setattr(server_module, "bootstrap_new_characters", fake_bootstrap)
+    monkeypatch.setattr(server_module, "_run_agents_concurrently", fake_parallel)
+    monkeypatch.setattr(server_module, "generate_choices", fake_generate_choices)
+    monkeypatch.setattr(server_module, "run_offline_progression", lambda *_a, **_k: _noop())
+    monkeypatch.setattr(server_module, "_get_agent_display_name", lambda name: name)
+    monkeypatch.setattr(server_module, "_start_state_update", lambda: None)
+    monkeypatch.setattr(
+        server_module.memory_consolidation_flow, "schedule_detect_and_consolidate", lambda _t: None
+    )
+    server_module._pending_state_update_task = None
+
+    chunks = [chunk async for chunk in server_module._chat_stream("继续")]
+
+    assert used == [["alice", "bob"]]
+    assert [event["type"] for event in map(_parse_sse_chunk, chunks)][:2] == [
+        "narrator",
+        "agent",
+    ]
+
+
+async def _noop() -> None:
+    return None
 
 
 async def _collect_stream(stream):
@@ -612,8 +890,12 @@ async def test_chat_stream_emits_created_character_identity(monkeypatch):
 
     chunks = [chunk async for chunk in server_module._chat_stream("来个新角色")]
 
-    assert len(chunks) == 3
-    created_event = json.loads(chunks[0].removeprefix("data: ").strip())
+    # 新事件序：旁白先到（首字优先）→ 新角色系统提示 → 解锁输入 → done
+    assert len(chunks) == 4
+    narrator_event = json.loads(chunks[0].removeprefix("data: ").strip())
+    assert narrator_event["type"] == "narrator"
+    assert narrator_event["payload"]["scene_description"] == "场景推进"
+    created_event = json.loads(chunks[1].removeprefix("data: ").strip())
     assert created_event == {
         "type": "system",
         "title": "角色已创建",
@@ -621,8 +903,6 @@ async def test_chat_stream_emits_created_character_identity(monkeypatch):
         "identity": "沈清梧的妈妈，来学校接她放学的家长。",
         "character_id": "shenqingwumom",
     }
-    narrator_event = json.loads(chunks[1].removeprefix("data: ").strip())
-    assert narrator_event["type"] == "narrator"
-    assert narrator_event["payload"]["scene_description"] == "场景推进"
-    done_event = json.loads(chunks[2].removeprefix("data: ").strip())
+    assert json.loads(chunks[2].removeprefix("data: ").strip())["type"] == "response_done"
+    done_event = json.loads(chunks[3].removeprefix("data: ").strip())
     assert done_event == {"type": "done", "consolidating": False}

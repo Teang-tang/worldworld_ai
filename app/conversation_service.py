@@ -3,6 +3,8 @@
 实体（Character）只承载 name + soul；I/O 走 CharacterRepository。
 """
 
+import asyncio
+
 from app.agent_factory import get_conversation_agent
 from app.llm_schema import LLMCharacterOutput
 from repository.sdk_runner import run_app_agent
@@ -35,8 +37,14 @@ class ConversationService:
         if raw_messages is None:
             raw_messages = load_conversation_history(turns=HISTORY_RAW_SCAN_TURNS)
 
-        user_message = self._build_prompt(
-            character, user_input, raw_messages, observation_mode=observation_mode
+        # 检索链路（embedding / rerank / sqlite）都是同步阻塞调用，
+        # 放进线程池才能让多角色并发真正重叠，也不会卡住 SSE 的连接。
+        user_message = await asyncio.to_thread(
+            self._build_prompt,
+            character,
+            user_input,
+            raw_messages,
+            observation_mode=observation_mode,
         )
         config = get_llm_config()
         output = await run_app_agent(
